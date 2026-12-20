@@ -1,0 +1,471 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  Ban,
+  CalendarClock,
+  CheckSquare,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  CircleX,
+  Moon,
+  Redo2,
+  Settings2,
+  Sparkles,
+  SquareDashedMousePointer,
+  Undo2,
+  X,
+} from 'lucide-react';
+import {
+  type DateKey,
+  WEEKDAY_MINI,
+  addDays,
+  addMonths,
+  diffDays,
+  formatDayMonth,
+  formatHuman,
+  formatPeriod,
+  fromKey,
+  rangeKeys,
+  startOfMonth,
+  startOfWeek,
+  endOfMonth,
+  todayKey,
+  weekdayName,
+  isDateKey,
+} from '../lib/dates';
+import { type DayInfo, type Slot, type SlotStatus, countStatuses, getDayInfo, scheduleFor } from '../lib/schedule';
+import { useAgenda, useAgendaData } from '../store/agenda';
+import { toast, useUi, type AgendaView } from '../store/ui';
+import { DayCard, Legend, slotKey } from '../components/SlotGrid';
+import { DayScheduleEditor } from '../components/DayScheduleEditor';
+import { Button, Field, IconButton, Segmented, cx, inputClass } from '../ui/controls';
+import { Sheet } from '../ui/Sheet';
+
+export function AgendaPage() {
+  const navigate = useNavigate();
+  const data = useAgendaData();
+  const view = useUi((s) => s.agendaView);
+  const date = useUi((s) => s.agendaDate);
+  const range = useUi((s) => s.agendaRange);
+  const setUi = useUi((s) => s.set);
+  const { toggleSlot, setSlots, setDayStatus, setDayOff, setCustomSchedule, undo, redo } = useAgenda.getState();
+  const canUndo = useAgenda((s) => s.past.length > 0);
+  const canRedo = useAgenda((s) => s.future.length > 0);
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [menuDay, setMenuDay] = useState<DateKey | null>(null);
+  const [customDay, setCustomDay] = useState<DateKey | null>(null);
+
+  const days: DayInfo[] = useMemo(() => {
+    let keys: DateKey[] = [];
+    if (view === 'day') keys = [date];
+    else if (view === 'week') {
+      const s = startOfWeek(date);
+      keys = rangeKeys(s, addDays(s, 6));
+    } else if (view === 'range') keys = rangeKeys(range.start, range.end);
+    return keys.map((k) => getDayInfo(data, k));
+  }, [data, view, date, range]);
+
+  const shift = (dir: 1 | -1) => {
+    if (view === 'day') setUi({ agendaDate: addDays(date, dir) });
+    if (view === 'week') setUi({ agendaDate: addDays(date, 7 * dir) });
+    if (view === 'month') setUi({ agendaDate: addMonths(startOfMonth(date), dir) });
+  };
+
+  const headerLabel =
+    view === 'day'
+      ? formatHuman(date, true)
+      : view === 'week'
+        ? formatPeriod(startOfWeek(date), addDays(startOfWeek(date), 6), 'extenso', true)
+        : view === 'month'
+          ? formatPeriod(startOfMonth(date), endOfMonth(date), 'mes', true)
+          : formatPeriod(range.start, range.end, 'extenso', true);
+
+  const onTapSlot = (day: DayInfo, slot: Slot) => {
+    if (selecting) {
+      const k = slotKey(day.date, slot.time);
+      const next = new Set(selected);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      setSelected(next);
+    } else {
+      toggleSlot(day.date, slot.time);
+    }
+  };
+
+  const applyBatch = (status: SlotStatus) => {
+    const refs = Array.from(selected).map((k) => {
+      const [d, time] = k.split('|');
+      return { date: d, time };
+    });
+    setSlots(refs, status);
+    toast(`${refs.length} horário${refs.length === 1 ? '' : 's'} marcado${refs.length === 1 ? '' : 's'} como ${status === 'available' ? 'disponível' : status === 'busy' ? 'ocupado' : 'indisponível'}`, 'success', {
+      label: 'Desfazer',
+      run: () => useAgenda.getState().undo(),
+    });
+    setSelected(new Set());
+  };
+
+  const visibleCounts = countStatuses(days);
+  const menuInfo = menuDay ? getDayInfo(data, menuDay) : null;
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 pt-4">
+      <Segmented<AgendaView>
+        ariaLabel="Visualização"
+        value={view}
+        onChange={(v) => {
+          setUi({ agendaView: v });
+          if (v === 'range' && diffDays(range.start, range.end) < 1) {
+            setUi({ agendaRange: { start: date, end: addDays(date, 9) } });
+          }
+        }}
+        options={[
+          { value: 'day', label: 'Dia' },
+          { value: 'week', label: 'Semana' },
+          { value: 'month', label: 'Mês' },
+          { value: 'range', label: 'Período' },
+        ]}
+      />
+
+      {view !== 'range' ? (
+        <div className="mt-3 flex items-center gap-1">
+          <IconButton label="Anterior" onClick={() => shift(-1)}>
+            <ChevronLeft className="h-5 w-5" />
+          </IconButton>
+          <p className="min-w-0 flex-1 text-center text-[15px] font-bold first-letter:uppercase">{headerLabel}</p>
+          <IconButton label="Próximo" onClick={() => shift(1)}>
+            <ChevronRight className="h-5 w-5" />
+          </IconButton>
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Field label="De">
+            <input
+              type="date"
+              className={inputClass}
+              value={range.start}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!isDateKey(v)) return;
+                const end = range.end < v ? v : diffDays(v, range.end) > 62 ? addDays(v, 62) : range.end;
+                setUi({ agendaRange: { start: v, end } });
+              }}
+            />
+          </Field>
+          <Field label="Até">
+            <input
+              type="date"
+              className={inputClass}
+              value={range.end}
+              min={range.start}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (!isDateKey(v) || v < range.start) return;
+                setUi({ agendaRange: { start: range.start, end: diffDays(range.start, v) > 62 ? addDays(range.start, 62) : v } });
+              }}
+            />
+          </Field>
+        </div>
+      )}
+
+      <div className="mt-2 flex items-center gap-1.5">
+        <Button
+          size="sm"
+          variant={selecting ? 'primary' : 'secondary'}
+          icon={selecting ? <X className="h-4 w-4" /> : <SquareDashedMousePointer className="h-4 w-4" />}
+          onClick={() => {
+            setSelecting(!selecting);
+            setSelected(new Set());
+          }}
+        >
+          {selecting ? 'Concluir' : 'Selecionar vários'}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setUi({ agendaDate: todayKey() })} disabled={view === 'range'}>
+          Hoje
+        </Button>
+        <div className="ml-auto flex items-center">
+          <IconButton label="Desfazer" disabled={!canUndo} onClick={undo}>
+            <Undo2 className="h-5 w-5" />
+          </IconButton>
+          <IconButton label="Refazer" disabled={!canRedo} onClick={redo}>
+            <Redo2 className="h-5 w-5" />
+          </IconButton>
+          <IconButton label="Configurar horários" onClick={() => navigate('/agenda/horarios')}>
+            <Settings2 className="h-5 w-5" />
+          </IconButton>
+        </div>
+      </div>
+
+      <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Legend />
+        {view !== 'month' && (
+          <p className="text-xs font-semibold text-gray-500">
+            {visibleCounts.available} livres · {visibleCounts.busy} ocupados
+          </p>
+        )}
+      </div>
+
+      {selecting && (
+        <p className="mb-3 rounded-xl bg-yellow-50 px-3 py-2 text-sm text-yellow-900 ring-1 ring-yellow-200">
+          Toque nos horários para selecioná-los (amarelo) e escolha a ação abaixo.
+        </p>
+      )}
+
+      {view === 'month' ? (
+        <MonthGrid
+          date={date}
+          onPick={(d) => setUi({ agendaDate: d, agendaView: 'day' })}
+        />
+      ) : (
+        <div className="space-y-3">
+          {days.map((d) => (
+            <DayCard
+              key={d.date}
+              day={d}
+              large={view === 'day'}
+              selecting={selecting}
+              selected={selected}
+              onTapSlot={(s) => onTapSlot(d, s)}
+              onMenu={() => setMenuDay(d.date)}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Barra de ações em lote */}
+      {selecting && (
+        <div className="fixed inset-x-0 bottom-[84px] z-30 px-3 lg:bottom-6 lg:left-64">
+          <div className="animate-pop mx-auto flex max-w-2xl items-center gap-1.5 rounded-2xl bg-ink p-2 text-white shadow-2xl">
+            <span className="px-2 text-sm font-bold whitespace-nowrap">{selected.size} sel.</span>
+            <div className="scrollbar-none flex flex-1 gap-1.5 overflow-x-auto">
+              <BatchButton disabled={!selected.size} onClick={() => applyBatch('busy')} icon={<CircleX className="h-4 w-4 text-red-400" />}>
+                Ocupado
+              </BatchButton>
+              <BatchButton disabled={!selected.size} onClick={() => applyBatch('available')} icon={<CircleCheck className="h-4 w-4 text-green-400" />}>
+                Disponível
+              </BatchButton>
+              <BatchButton disabled={!selected.size} onClick={() => applyBatch('unavailable')} icon={<Ban className="h-4 w-4 text-gray-300" />}>
+                Indisponível
+              </BatchButton>
+            </div>
+            <button
+              type="button"
+              aria-label="Limpar seleção"
+              onClick={() => setSelected(new Set())}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl active:bg-white/10"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Ações do dia */}
+      <Sheet open={!!menuInfo} onClose={() => setMenuDay(null)} title={menuInfo ? `${weekdayName(menuInfo.date)}, ${formatDayMonth(menuInfo.date)}` : ''}>
+        {menuInfo && (
+          <div className="grid gap-2 pb-2">
+            {selecting && menuInfo.working && (
+              <MenuItem
+                icon={<CheckSquare className="h-5 w-5 text-yellow-600" />}
+                label="Selecionar todos os horários do dia"
+                onClick={() => {
+                  const next = new Set(selected);
+                  menuInfo.slots.forEach((s) => next.add(slotKey(menuInfo.date, s.time)));
+                  setSelected(next);
+                  setMenuDay(null);
+                }}
+              />
+            )}
+            {menuInfo.working && (
+              <>
+                <MenuItem
+                  icon={<CircleCheck className="h-5 w-5 text-green-600" />}
+                  label="Liberar o dia inteiro"
+                  hint="Todos os horários ficam disponíveis"
+                  onClick={() => {
+                    setDayStatus(menuInfo.date, 'available');
+                    setMenuDay(null);
+                  }}
+                />
+                <MenuItem
+                  icon={<CircleX className="h-5 w-5 text-red-600" />}
+                  label="Ocupar o dia inteiro"
+                  onClick={() => {
+                    setDayStatus(menuInfo.date, 'busy');
+                    setMenuDay(null);
+                  }}
+                />
+                <MenuItem
+                  icon={<Ban className="h-5 w-5 text-gray-500" />}
+                  label="Marcar o dia como indisponível"
+                  onClick={() => {
+                    setDayStatus(menuInfo.date, 'unavailable');
+                    setMenuDay(null);
+                  }}
+                />
+              </>
+            )}
+            <MenuItem
+              icon={<Moon className="h-5 w-5 text-indigo-600" />}
+              label={menuInfo.dayOff ? 'Remover folga' : 'Marcar como folga'}
+              hint={menuInfo.dayOff ? 'Volta a usar os horários deste dia' : 'O dia não aparece nos Stories'}
+              onClick={() => {
+                setDayOff(menuInfo.date, !menuInfo.dayOff);
+                setMenuDay(null);
+              }}
+            />
+            <MenuItem
+              icon={<CalendarClock className="h-5 w-5 text-brand-600" />}
+              label={menuInfo.custom ? 'Editar horário especial' : 'Horário especial neste dia'}
+              hint="Muda os horários só desta data"
+              onClick={() => {
+                setCustomDay(menuInfo.date);
+                setMenuDay(null);
+              }}
+            />
+            {menuInfo.custom && (
+              <MenuItem
+                icon={<Sparkles className="h-5 w-5 text-amber-600" />}
+                label="Voltar à rotina semanal"
+                onClick={() => {
+                  setCustomSchedule(menuInfo.date, null);
+                  setMenuDay(null);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </Sheet>
+
+      <CustomDaySheet date={customDay} onClose={() => setCustomDay(null)} />
+    </div>
+  );
+}
+
+function BatchButton({ children, icon, onClick, disabled }: { children: string; icon: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm font-semibold active:bg-white/20 disabled:opacity-40"
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function MenuItem({ icon, label, hint, onClick }: { icon: React.ReactNode; label: string; hint?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="focus-ring flex min-h-14 items-center gap-3 rounded-2xl bg-gray-50 px-4 py-2.5 text-left active:bg-gray-100"
+    >
+      {icon}
+      <span>
+        <span className="block text-[15px] font-semibold">{label}</span>
+        {hint && <span className="block text-xs text-gray-500">{hint}</span>}
+      </span>
+    </button>
+  );
+}
+
+function CustomDaySheet({ date, onClose }: { date: DateKey | null; onClose: () => void }) {
+  const data = useAgendaData();
+  const [draft, setDraft] = useState<ReturnType<typeof scheduleFor>['schedule'] | null>(null);
+  const current = date ? scheduleFor(data, date).schedule : null;
+  const value = draft ?? current;
+  return (
+    <Sheet
+      open={!!date}
+      onClose={() => {
+        setDraft(null);
+        onClose();
+      }}
+      title={date ? `Horário especial — ${formatDayMonth(date)}` : ''}
+      footer={
+        <Button
+          variant="primary"
+          block
+          onClick={() => {
+            if (date && value) useAgenda.getState().setCustomSchedule(date, value);
+            toast('Horário especial salvo', 'success');
+            setDraft(null);
+            onClose();
+          }}
+        >
+          Salvar horário deste dia
+        </Button>
+      }
+    >
+      {date && value && (
+        <>
+          <p className="mb-3 text-sm text-gray-600">
+            Vale somente para {formatHuman(date, true)}. A rotina semanal continua igual.
+          </p>
+          <DayScheduleEditor value={value} onChange={setDraft} dayLabel={weekdayName(date)} />
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function MonthGrid({ date, onPick }: { date: DateKey; onPick: (d: DateKey) => void }) {
+  const data = useAgendaData();
+  const first = startOfMonth(date);
+  const last = endOfMonth(date);
+  const gridStart = startOfWeek(first);
+  const cells = rangeKeys(gridStart, addDays(startOfWeek(last), 6));
+  const today = todayKey();
+  return (
+    <div className="card p-2">
+      <div className="grid grid-cols-7 text-center text-[11px] font-bold text-gray-500">
+        {[1, 2, 3, 4, 5, 6, 0].map((w) => (
+          <div key={w} className="py-1.5">
+            {WEEKDAY_MINI[w]}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((k) => {
+          const inMonth = k >= first && k <= last;
+          const info = getDayInfo(data, k);
+          const c = countStatuses([info]);
+          const ratio = c.total ? c.available / c.total : 0;
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onPick(k)}
+              aria-label={`${formatHuman(k)}: ${info.working ? `${c.available} livres de ${c.total}` : 'sem atendimento'}`}
+              className={cx(
+                'focus-ring flex aspect-square flex-col items-center justify-center rounded-xl text-sm transition active:scale-95',
+                inMonth ? 'bg-gray-50' : 'opacity-35',
+                k === today && 'ring-2 ring-brand-500',
+              )}
+            >
+              <span className="font-bold tabular-nums">{fromKey(k).getDate()}</span>
+              {info.dayOff ? (
+                <Moon className="mt-0.5 h-3 w-3 text-indigo-500" />
+              ) : info.working ? (
+                <span className="mt-1 flex h-1.5 w-7 overflow-hidden rounded-full bg-red-400/80">
+                  <span className="h-full bg-available" style={{ width: `${ratio * 100}%` }} />
+                </span>
+              ) : (
+                <span className="mt-1 h-1.5 w-1.5 rounded-full bg-gray-300" />
+              )}
+              {info.working && <span className="mt-0.5 text-[10px] font-semibold text-gray-500 tabular-nums">{c.available}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-2 px-1 text-xs text-gray-500">
+        Barra verde = horários livres. Toque em um dia para marcar os horários.
+      </p>
+    </div>
+  );
+}

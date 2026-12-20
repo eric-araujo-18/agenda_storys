@@ -1,0 +1,339 @@
+/**
+ * Verificação de qualidade da arte: elementos fora dos limites, sobrepostos,
+ * textos cortados, baixo contraste e agenda que não cabe legível.
+ */
+import { type RGB, blend, contrastRatio, parseColor, readableOn, toHex } from '../lib/color';
+import type { Brand } from '../lib/brand';
+import { sampleRegion } from './backgrounds/render';
+import type { CalendarLayout } from './calendarLayout';
+import { measureTextElement } from './measure';
+import { type PageModel, type StoryModel, isRendered, renderedText, textContextFor } from './model';
+import {
+  type CalendarElement,
+  type Project,
+  type ShapeElement,
+  type StoryElement,
+  type TextElement,
+  SAFE_BOTTOM,
+  SAFE_TOP,
+  STORY_H,
+  STORY_W,
+} from './types';
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export type FixAction =
+  | { type: 'bring-inside'; id: string }
+  | { type: 'split' }
+  | { type: 'separate'; moveId: string; fromId: string }
+  | { type: 'color'; id: string; color: string }
+  | { type: 'calendar-color'; id: string; color: string }
+  | { type: 'fit-text'; id: string };
+
+export interface Issue {
+  id: string;
+  severity: 'error' | 'warning' | 'info';
+  title: string;
+  detail: string;
+  elementIds: string[];
+  fix?: { label: string; action: FixAction };
+}
+
+/** Dimensões não rotacionadas de um elemento como aparece na arte. */
+export function elementSize(el: StoryElement, project: Project, page: PageModel, brand: Brand): { w: number; h: number } {
+  if (el.type === 'text') {
+    const text = renderedText(el, textContextFor(project, page, brand)) ?? '';
+    const m = measureTextElement(el, text);
+    const pad = el.background.enabled ? el.background.padding : 0;
+    return { w: el.width + pad * 2, h: m.height + pad * 2 };
+  }
+  return { w: el.width, h: el.height };
+}
+
+export function rotatedBox(cx: number, cy: number, w: number, h: number, rotation: number): Box {
+  const r = (rotation * Math.PI) / 180;
+  const hw = Math.abs((w / 2) * Math.cos(r)) + Math.abs((h / 2) * Math.sin(r));
+  const hh = Math.abs((w / 2) * Math.sin(r)) + Math.abs((h / 2) * Math.cos(r));
+  return { x: cx - hw, y: cy - hh, width: hw * 2, height: hh * 2 };
+}
+
+export function elementBox(el: StoryElement, project: Project, page: PageModel, brand: Brand): Box {
+  const { w, h } = elementSize(el, project, page, brand);
+  return rotatedBox(el.x, el.y, w, h, el.rotation);
+}
+
+function intersection(a: Box, b: Box): number {
+  const w = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+function contains(outer: Box, x: number, y: number) {
+  return x >= outer.x && x <= outer.x + outer.width && y >= outer.y && y <= outer.y + outer.height;
+}
+
+const NAMES: Record<StoryElement['type'], string> = { text: 'Texto', image: 'Imagem', shape: 'Forma', calendar: 'Agenda' };
+function label(el: StoryElement) {
+  if (el.type === 'text') return `“${el.text.replace(/\{\w+\}/g, '…').slice(0, 24)}”`;
+  return el.name || NAMES[el.type];
+}
+
+/** Cor efetiva sob um ponto: fundo + formas abaixo do elemento. */
+function colorBehind(
+  project: Project,
+  index: number,
+  box: Box,
+  bgCanvas: HTMLCanvasElement | undefined,
+  ctxForShapes: { page: PageModel; brand: Brand },
+): RGB {
+  const sample = bgCanvas ? sampleRegion(bgCanvas, box) : null;
+  let base: RGB = sample ? { ...sample, a: 1 } : parseColor(project.design.background.color);
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  for (let i = 0; i < index; i++) {
+    const el = project.design.elements[i];
+    if (el.type !== 'shape' || el.hidden || el.shape === 'line') continue;
+    const sb = elementBox(el, project, ctxForShapes.page, ctxForShapes.brand);
+    if (contains(sb, cx, cy)) {
+      const c = parseColor((el as ShapeElement).fill);
+      base = blend(c, base, c.a * el.opacity);
+    }
+  }
+  return base;
+}
+
+export interface CheckInput {
+  project: Project;
+  model: StoryModel;
+  page: PageModel;
+  brand: Brand;
+  layouts: Map<string, CalendarLayout>;
+  backgroundCanvas?: HTMLCanvasElement;
+}
+
+export function checkStory({ project, model, page, brand, layouts, backgroundCanvas }: CheckInput): Issue[] {
+  const issues: Issue[] = [];
+  const ctx = textContextFor(project, page, brand);
+  const els = project.design.elements;
+  const visible = els
+    .map((el, index) => ({ el, index }))
+    .filter(({ el }) => isRendered(el, ctx));
+  const boxes = new Map<string, Box>();
+  for (const { el } of visible) boxes.set(el.id, elementBox(el, project, page, brand));
+
+  // Fora dos limites
+  for (const { el } of visible) {
+    const b = boxes.get(el.id)!;
+    const tol = 2;
+    if (b.x < -tol || b.y < -tol || b.x + b.width > STORY_W + tol || b.y + b.height > STORY_H + tol) {
+      const outside = b.x + b.width < 0 || b.y + b.height < 0 || b.x > STORY_W || b.y > STORY_H;
+      issues.push({
+        id: `bounds-${el.id}`,
+        severity: el.type === 'shape' ? 'info' : 'error',
+        title: outside ? `${label(el)} está fora da imagem` : `${label(el)} está saindo da imagem`,
+        detail: 'Parte do elemento será cortada na imagem final.',
+        elementIds: [el.id],
+        fix: { label: 'Trazer para dentro', action: { type: 'bring-inside', id: el.id } },
+      });
+    }
+  }
+
+  // Sobreposição (formas decorativas e marca d'água são permitidas)
+  const content = visible.filter(({ el }) => el.type !== 'shape' && el.role !== 'watermark' && el.role !== 'decor');
+  for (let i = 0; i < content.length; i++) {
+    for (let j = i + 1; j < content.length; j++) {
+      const a = content[i].el;
+      const b = content[j].el;
+      const ba = boxes.get(a.id)!;
+      const bb = boxes.get(b.id)!;
+      const area = intersection(ba, bb);
+      const smaller = Math.min(ba.width * ba.height, bb.width * bb.height);
+      if (area > 150 && area > smaller * 0.02) {
+        const mover = ba.width * ba.height < bb.width * bb.height ? a : b;
+        const other = mover === a ? b : a;
+        issues.push({
+          id: `overlap-${a.id}-${b.id}`,
+          severity: 'warning',
+          title: `${label(a)} e ${label(b)} estão sobrepostos`,
+          detail: 'Elementos sobrepostos prejudicam a leitura.',
+          elementIds: [a.id, b.id],
+          fix: { label: 'Separar', action: { type: 'separate', moveId: mover.id, fromId: other.id } },
+        });
+      }
+    }
+  }
+
+  // Textos cortados e contraste
+  for (const { el, index } of visible) {
+    if (el.type === 'text') {
+      const text = renderedText(el, ctx) ?? '';
+      const m = measureTextElement(el, text);
+      if (m.brokenWord) {
+        issues.push({
+          id: `clip-${el.id}`,
+          severity: 'error',
+          title: `${label(el)} tem palavra cortada`,
+          detail: 'Uma palavra não cabe na largura da caixa e seria quebrada no meio.',
+          elementIds: [el.id],
+          fix: { label: 'Ajustar ao espaço', action: { type: 'fit-text', id: el.id } },
+        });
+      } else if (el.fitHeight && m.fontSize < el.fontSize * 0.6) {
+        issues.push({
+          id: `shrunk-${el.id}`,
+          severity: 'info',
+          title: `${label(el)} foi reduzido para caber`,
+          detail: 'O texto está bem menor que o tamanho escolhido. Considere um texto mais curto.',
+          elementIds: [el.id],
+        });
+      }
+      const box = boxes.get(el.id)!;
+      const behind = el.background.enabled
+        ? blend(parseColor(el.background.color), colorBehind(project, index, box, backgroundCanvas, { page, brand }), el.background.opacity)
+        : colorBehind(project, index, box, backgroundCanvas, { page, brand });
+      const fg = parseColor(el.fill);
+      const ratio = contrastRatio(fg, behind);
+      const strokeHelps =
+        el.stroke.enabled && el.stroke.width >= 2 && contrastRatio(parseColor(el.stroke.color), behind) >= 3;
+      if (ratio < 2.6 && !strokeHelps && el.opacity > 0.3) {
+        issues.push({
+          id: `contrast-${el.id}`,
+          severity: 'warning',
+          title: `${label(el)} tem baixo contraste`,
+          detail: `Contraste ${ratio.toFixed(1)}:1 com o fundo. Recomendado: 3:1 ou mais.`,
+          elementIds: [el.id],
+          fix: { label: 'Usar cor legível', action: { type: 'color', id: el.id, color: readableOn(toHex(behind)) } },
+        });
+      }
+    }
+    if (el.type === 'calendar') {
+      const cal = el as CalendarElement;
+      const layout = layouts.get(el.id);
+      if (layout && !layout.fits) {
+        const canSplit = model.suggestedPages > 1 && project.pagination.mode === 'single';
+        issues.push({
+          id: `calendar-${el.id}`,
+          severity: 'error',
+          title: 'Os horários não cabem legíveis',
+          detail: canSplit
+            ? `Sugestão: dividir em ${model.suggestedPages} Stories, aumentar a caixa da agenda ou exibir menos dias.`
+            : 'Aumente a caixa da agenda, use o layout compacto ou exiba menos dias.',
+          elementIds: [el.id],
+          fix: canSplit ? { label: `Dividir em ${model.suggestedPages} Stories`, action: { type: 'split' } } : undefined,
+        });
+      }
+      if (layout && layout.dayCount === 0) {
+        issues.push({
+          id: `calendar-empty-${el.id}`,
+          severity: 'warning',
+          title: 'Nenhum dia de atendimento neste Story',
+          detail: 'Verifique o período escolhido, os dias exibidos e as folgas na agenda.',
+          elementIds: [el.id],
+        });
+      }
+      const box = boxes.get(el.id)!;
+      const under = colorBehind(project, index, box, backgroundCanvas, { page, brand });
+      const behind = cal.style.dayCard.enabled
+        ? blend(parseColor(cal.style.dayCard.fill), under, cal.style.dayCard.opacity)
+        : under;
+      const ratio = contrastRatio(parseColor(cal.style.textColor), behind);
+      if (ratio < 2.6) {
+        issues.push({
+          id: `contrast-cal-${el.id}`,
+          severity: 'warning',
+          title: 'Horários com baixo contraste',
+          detail: `Contraste ${ratio.toFixed(1)}:1 entre os horários e o fundo.`,
+          elementIds: [el.id],
+          fix: { label: 'Usar cor legível', action: { type: 'calendar-color', id: el.id, color: readableOn(toHex(behind)) } },
+        });
+      }
+    }
+  }
+
+  // Áreas cobertas pela interface do Instagram
+  for (const { el } of visible) {
+    if (!['title', 'period', 'cta', 'contact'].includes(el.role ?? '') && el.type !== 'calendar') continue;
+    const b = boxes.get(el.id)!;
+    if (b.y < SAFE_TOP - 4 || b.y + b.height > STORY_H - SAFE_BOTTOM + 4) {
+      issues.push({
+        id: `safe-${el.id}`,
+        severity: 'info',
+        title: `${label(el)} está perto da borda`,
+        detail: 'No Instagram, o topo e o rodapé do Story podem ser cobertos pela foto de perfil e pela caixa de resposta.',
+        elementIds: [el.id],
+      });
+    }
+  }
+
+  const order = { error: 0, warning: 1, info: 2 };
+  return issues.sort((a, b) => order[a.severity] - order[b.severity]);
+}
+
+/** Aplica uma correção automática e devolve o novo design. */
+export function applyFix(project: Project, action: FixAction, page: PageModel, brand: Brand): Project {
+  const els = project.design.elements.map((e) => ({ ...e })) as StoryElement[];
+  const find = (id: string) => els.find((e) => e.id === id);
+  const done = (elements: StoryElement[]): Project => ({ ...project, design: { ...project.design, elements } });
+
+  switch (action.type) {
+    case 'split':
+      return { ...project, pagination: { ...project.pagination, mode: 'auto' } };
+    case 'bring-inside': {
+      const el = find(action.id);
+      if (!el) return project;
+      const b = elementBox(el, project, page, brand);
+      if (b.width > STORY_W || b.height > STORY_H) {
+        const k = Math.min(STORY_W / b.width, STORY_H / b.height) * 0.92;
+        if (el.type === 'text') {
+          el.fontSize = Math.round(el.fontSize * k);
+          el.width = Math.min(el.width, STORY_W - 80);
+        } else {
+          el.width = Math.round(el.width * k);
+          el.height = Math.round(el.height * k);
+        }
+      }
+      const nb = elementBox(el, project, page, brand);
+      const m = 24;
+      el.x = Math.min(Math.max(el.x, m + nb.width / 2), STORY_W - m - nb.width / 2);
+      el.y = Math.min(Math.max(el.y, m + nb.height / 2), STORY_H - m - nb.height / 2);
+      return done(els);
+    }
+    case 'separate': {
+      const mover = find(action.moveId);
+      const other = find(action.fromId);
+      if (!mover || !other) return project;
+      const mb = elementBox(mover, project, page, brand);
+      const ob = elementBox(other, project, page, brand);
+      const gap = 16;
+      const below = ob.y + ob.height + gap + mb.height / 2;
+      const above = ob.y - gap - mb.height / 2;
+      if (mover.y >= other.y && below + mb.height / 2 <= STORY_H - 8) mover.y = below;
+      else if (above - mb.height / 2 >= 8) mover.y = above;
+      else if (below + mb.height / 2 <= STORY_H - 8) mover.y = below;
+      else return project;
+      return done(els);
+    }
+    case 'color': {
+      const el = find(action.id) as TextElement | undefined;
+      if (el) el.fill = action.color;
+      return done(els);
+    }
+    case 'calendar-color': {
+      const el = find(action.id) as CalendarElement | undefined;
+      if (el) el.style = { ...el.style, textColor: action.color, headerColor: action.color };
+      return done(els);
+    }
+    case 'fit-text': {
+      const el = find(action.id) as TextElement | undefined;
+      if (el) {
+        const text = renderedText(el, textContextFor(project, page, brand)) ?? '';
+        el.fitHeight = Math.round(measureTextElement({ ...el, fitHeight: undefined }, text).height);
+      }
+      return done(els);
+    }
+  }
+}

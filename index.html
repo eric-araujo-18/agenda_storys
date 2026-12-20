@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#6d28d9" />
+    <meta name="description" content="Organize seus horários e crie Stories profissionais da sua agenda pelo celular." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Agenda Story" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>Agenda Story</title>
+    <style>
+      html, body { margin: 0; background: #faf7ff; }
+      #splash {
+        position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 18px; background: linear-gradient(160deg, #faf7ff 0%, #f3e8ff 100%); z-index: 9999;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; transition: opacity .35s ease;
+      }
+      #splash.hide { opacity: 0; pointer-events: none; }
+      #splash .logo {
+        width: 88px; height: 88px; border-radius: 26px; background: linear-gradient(135deg, #7c3aed, #db2777);
+        display: flex; align-items: center; justify-content: center; box-shadow: 0 18px 40px -12px rgba(124, 58, 237, .55);
+        animation: pop .6s ease both;
+      }
+      #splash .name { font-weight: 800; font-size: 22px; color: #2e1065; letter-spacing: -.02em; }
+      #splash .bar { width: 120px; height: 4px; border-radius: 4px; background: #e9d5ff; overflow: hidden; }
+      #splash .bar::after { content: ''; display: block; width: 40%; height: 100%; background: #7c3aed; border-radius: 4px; animation: load 1s ease-in-out infinite; }
+      @keyframes pop { from { transform: scale(.7); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+      @keyframes load { from { transform: translateX(-100%) } to { transform: translateX(250%) } }
+    </style>
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true">
+      <div class="logo">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="18" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" /><path d="m9 16 2 2 4-4" />
+        </svg>
+      </div>
+      <div class="name">Agenda Story</div>
+      <div class="bar"></div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
