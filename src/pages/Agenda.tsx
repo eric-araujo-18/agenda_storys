@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleCheck,
   CircleX,
+  Hand,
   Moon,
   Redo2,
   Settings2,
@@ -36,6 +37,7 @@ import {
 } from '../lib/dates';
 import { type DayInfo, type Slot, type SlotStatus, countStatuses, getDayInfo, scheduleFor } from '../lib/schedule';
 import { useAgenda, useAgendaData } from '../store/agenda';
+import { useSettings } from '../store/settings';
 import { toast, useUi, type AgendaView } from '../store/ui';
 import { DayCard, Legend, slotKey } from '../components/SlotGrid';
 import { DayScheduleEditor } from '../components/DayScheduleEditor';
@@ -56,6 +58,11 @@ export function AgendaPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [menuDay, setMenuDay] = useState<DateKey | null>(null);
   const [customDay, setCustomDay] = useState<DateKey | null>(null);
+  const tipSeen = useSettings((s) => s.seenTips.includes('agenda'));
+  const markTipSeen = () => {
+    const st = useSettings.getState();
+    if (!st.seenTips.includes('agenda')) st.set({ seenTips: [...st.seenTips, 'agenda'] });
+  };
 
   const days: DayInfo[] = useMemo(() => {
     let keys: DateKey[] = [];
@@ -91,6 +98,7 @@ export function AgendaPage() {
       setSelected(next);
     } else {
       toggleSlot(day.date, slot.time);
+      if (!tipSeen) markTipSeen();
     }
   };
 
@@ -108,6 +116,15 @@ export function AgendaPage() {
   };
 
   const visibleCounts = countStatuses(days);
+  const today = todayKey();
+  const showsToday =
+    view === 'day'
+      ? date === today
+      : view === 'week'
+        ? startOfWeek(date) === startOfWeek(today)
+        : view === 'month'
+          ? startOfMonth(date) === startOfMonth(today)
+          : true;
   const menuInfo = menuDay ? getDayInfo(data, menuDay) : null;
 
   return (
@@ -134,7 +151,18 @@ export function AgendaPage() {
           <IconButton label="Anterior" onClick={() => shift(-1)}>
             <ChevronLeft className="h-5 w-5" />
           </IconButton>
-          <p className="min-w-0 flex-1 text-center text-[15px] font-bold first-letter:uppercase">{headerLabel}</p>
+          <div className="min-w-0 flex-1 text-center">
+            <p className="text-[15px] font-bold first-letter:uppercase">{headerLabel}</p>
+            {!showsToday && (
+              <button
+                type="button"
+                onClick={() => setUi({ agendaDate: todayKey() })}
+                className="focus-ring mt-0.5 inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-brand-700 active:bg-brand-50"
+              >
+                Voltar para hoje
+              </button>
+            )}
+          </div>
           <IconButton label="Próximo" onClick={() => shift(1)}>
             <ChevronRight className="h-5 w-5" />
           </IconButton>
@@ -182,9 +210,6 @@ export function AgendaPage() {
         >
           {selecting ? 'Concluir' : 'Selecionar vários'}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setUi({ agendaDate: todayKey() })} disabled={view === 'range'}>
-          Hoje
-        </Button>
         <div className="ml-auto flex items-center">
           <IconButton label="Desfazer" disabled={!canUndo} onClick={undo}>
             <Undo2 className="h-5 w-5" />
@@ -199,13 +224,25 @@ export function AgendaPage() {
       </div>
 
       <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-2">
-        <Legend />
+        <Legend showSelected={selecting} />
         {view !== 'month' && (
           <p className="text-xs font-semibold text-gray-500">
             {visibleCounts.available} livres · {visibleCounts.busy} ocupados
           </p>
         )}
       </div>
+
+      {!selecting && !tipSeen && view !== 'month' && (
+        <div role="note" className="mb-3 flex items-start gap-2.5 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-950 ring-1 ring-brand-100">
+          <Hand className="mt-0.5 h-4.5 w-4.5 shrink-0 text-brand-600" />
+          <p className="min-w-0 flex-1 leading-snug">
+            Toque em um horário para marcá-lo como <b>ocupado</b>. Toque de novo para liberar.
+          </p>
+          <button type="button" onClick={markTipSeen} className="focus-ring -my-1 h-8 shrink-0 rounded-lg px-2.5 text-xs font-bold text-brand-700 active:bg-brand-100">
+            Entendi
+          </button>
+        </div>
+      )}
 
       {selecting && (
         <p className="mb-3 rounded-xl bg-yellow-50 px-3 py-2 text-sm text-yellow-900 ring-1 ring-yellow-200">
@@ -234,30 +271,40 @@ export function AgendaPage() {
         </div>
       )}
 
+      {/* espaço para a barra de ações não cobrir o último dia */}
+      {selecting && <div aria-hidden className="h-36 lg:h-24" />}
+
       {/* Barra de ações em lote */}
       {selecting && (
-        <div className="fixed inset-x-0 bottom-[84px] z-30 px-3 lg:bottom-6 lg:left-64">
-          <div className="animate-pop mx-auto flex max-w-2xl items-center gap-1.5 rounded-2xl bg-ink p-2 text-white shadow-2xl">
-            <span className="px-2 text-sm font-bold whitespace-nowrap">{selected.size} sel.</span>
-            <div className="scrollbar-none flex flex-1 gap-1.5 overflow-x-auto">
-              <BatchButton disabled={!selected.size} onClick={() => applyBatch('busy')} icon={<CircleX className="h-4 w-4 text-red-400" />}>
+        <div className="fixed inset-x-0 bottom-[88px] z-30 px-3 lg:bottom-6 lg:left-64">
+          <div className="animate-pop mx-auto max-w-2xl rounded-2xl bg-ink p-2 text-white shadow-2xl">
+            <div className="flex items-center justify-between gap-2 pl-2" aria-live="polite">
+              <span className="truncate text-sm font-bold">
+                {selected.size === 0
+                  ? 'Toque nos horários'
+                  : `${selected.size} horário${selected.size === 1 ? '' : 's'} selecionado${selected.size === 1 ? '' : 's'}`}
+              </span>
+              <button
+                type="button"
+                aria-label="Limpar seleção"
+                disabled={!selected.size}
+                onClick={() => setSelected(new Set())}
+                className="flex h-9 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-white/80 active:bg-white/10 disabled:opacity-40"
+              >
+                <X className="h-4 w-4" /> Limpar
+              </button>
+            </div>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <BatchButton disabled={!selected.size} onClick={() => applyBatch('busy')} icon={<CircleX className="h-5 w-5 text-red-400" />}>
                 Ocupado
               </BatchButton>
-              <BatchButton disabled={!selected.size} onClick={() => applyBatch('available')} icon={<CircleCheck className="h-4 w-4 text-green-400" />}>
+              <BatchButton disabled={!selected.size} onClick={() => applyBatch('available')} icon={<CircleCheck className="h-5 w-5 text-green-400" />}>
                 Disponível
               </BatchButton>
-              <BatchButton disabled={!selected.size} onClick={() => applyBatch('unavailable')} icon={<Ban className="h-4 w-4 text-gray-300" />}>
+              <BatchButton disabled={!selected.size} onClick={() => applyBatch('unavailable')} icon={<Ban className="h-5 w-5 text-gray-300" />}>
                 Indisponível
               </BatchButton>
             </div>
-            <button
-              type="button"
-              aria-label="Limpar seleção"
-              onClick={() => setSelected(new Set())}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl active:bg-white/10"
-            >
-              <X className="h-5 w-5" />
-            </button>
           </div>
         </div>
       )}
@@ -350,7 +397,7 @@ function BatchButton({ children, icon, onClick, disabled }: { children: string; 
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm font-semibold active:bg-white/20 disabled:opacity-40"
+      className="flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-white/10 px-1 text-xs font-semibold active:bg-white/20 disabled:opacity-40"
     >
       {icon}
       {children}

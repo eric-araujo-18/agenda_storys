@@ -6,6 +6,8 @@
 import { create } from 'zustand';
 import type { Project, StoryElement } from '../engine/types';
 import { deepClone, uid } from '../lib/id';
+import { elementLabel } from '../engine/factory';
+import { toast } from '../store/ui';
 
 export type ToolId = 'text' | 'image' | 'brand' | 'layers' | 'period' | 'template' | 'checks' | 'view';
 
@@ -146,8 +148,21 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   },
 
   removeElement: (id) => {
+    const el = get().project?.design.elements.find((e) => e.id === id);
+    if (!el) return;
     get().update((p) => ({ ...p, design: { ...p.design, elements: p.design.elements.filter((e) => e.id !== id) } }));
     if (get().selectedId === id) set({ selectedId: null });
+    // Excluir é rápido de fazer por engano no celular: oferece desfazer na hora.
+    const label = elementLabel(el);
+    toast(`“${label.length > 22 ? `${label.slice(0, 21)}…` : label}” excluído`, 'info', {
+      label: 'Desfazer',
+      run: () => {
+        const st = get();
+        if (st.project?.design.elements.some((e) => e.id === id)) return;
+        st.undo();
+        if (get().project?.design.elements.some((e) => e.id === id)) set({ selectedId: id });
+      },
+    });
   },
 
   duplicateElement: (id) => {

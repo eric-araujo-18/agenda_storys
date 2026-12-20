@@ -6,7 +6,7 @@ import {
   generateSlots,
   validateSchedule,
 } from '../lib/schedule';
-import { Button, Field, Toggle, inputClass } from '../ui/controls';
+import { Button, Field, Toggle, inputClass, mx } from '../ui/controls';
 
 function TimeInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
@@ -16,7 +16,7 @@ function TimeInput({ value, onChange, label }: { value: string; onChange: (v: st
       value={value}
       step={300}
       onChange={(e) => e.target.value && onChange(e.target.value)}
-      className={`${inputClass} h-11 min-w-0 flex-1 text-center tabular-nums`}
+      className={mx(inputClass, 'h-11 min-w-0 flex-1 px-2 text-center tabular-nums')}
     />
   );
 }
@@ -87,7 +87,7 @@ export function DayScheduleEditor({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Duração do atendimento">
+            <Field label="Duração">
               <select className={inputClass} value={value.duration} onChange={(e) => set({ duration: Number(e.target.value) })}>
                 {Array.from(new Set([...DURATION_OPTIONS, value.duration]))
                   .sort((a, b) => a - b)
@@ -98,7 +98,7 @@ export function DayScheduleEditor({
                   ))}
               </select>
             </Field>
-            <Field label="Intervalo entre atendimentos">
+            <Field label="Intervalo">
               <select className={inputClass} value={value.gap} onChange={(e) => set({ gap: Number(e.target.value) })}>
                 {Array.from(new Set([...GAP_OPTIONS, value.gap]))
                   .sort((a, b) => a - b)
@@ -115,32 +115,37 @@ export function DayScheduleEditor({
             <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Pausas (almoço, café…)</p>
             <div className="space-y-2">
               {value.pauses.map((p, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <input
-                    aria-label={`Nome da pausa ${i + 1}`}
-                    value={p.label}
-                    placeholder="Pausa"
-                    onChange={(e) => set({ pauses: value.pauses.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
-                    className={`${inputClass} h-11 w-24 shrink-0`}
-                  />
-                  <TimeInput
-                    label={`Início da pausa ${i + 1}`}
-                    value={p.start}
-                    onChange={(start) => set({ pauses: value.pauses.map((x, j) => (j === i ? { ...x, start } : x)) })}
-                  />
-                  <TimeInput
-                    label={`Fim da pausa ${i + 1}`}
-                    value={p.end}
-                    onChange={(end) => set({ pauses: value.pauses.map((x, j) => (j === i ? { ...x, end } : x)) })}
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Remover pausa ${i + 1}`}
-                    onClick={() => set({ pauses: value.pauses.filter((_, j) => j !== i) })}
-                    className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 active:bg-black/5"
-                  >
-                    <Trash2 className="h-4.5 w-4.5" />
-                  </button>
+                <div key={i} className="rounded-xl bg-gray-50 p-2 ring-1 ring-black/5">
+                  <div className="flex items-center gap-2">
+                    <input
+                      aria-label={`Nome da pausa ${i + 1}`}
+                      value={p.label}
+                      placeholder="Pausa"
+                      onChange={(e) => set({ pauses: value.pauses.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })}
+                      className={mx(inputClass, 'h-11 min-w-0 flex-1')}
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Remover pausa ${i + 1}`}
+                      onClick={() => set({ pauses: value.pauses.filter((_, j) => j !== i) })}
+                      className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 active:bg-black/5"
+                    >
+                      <Trash2 className="h-4.5 w-4.5" />
+                    </button>
+                  </div>
+                  <div className="mt-2 flex items-center gap-2 pr-[52px]">
+                    <TimeInput
+                      label={`Início da pausa ${i + 1}`}
+                      value={p.start}
+                      onChange={(start) => set({ pauses: value.pauses.map((x, j) => (j === i ? { ...x, start } : x)) })}
+                    />
+                    <span className="text-sm text-gray-500">às</span>
+                    <TimeInput
+                      label={`Fim da pausa ${i + 1}`}
+                      value={p.end}
+                      onChange={(end) => set({ pauses: value.pauses.map((x, j) => (j === i ? { ...x, end } : x)) })}
+                    />
+                  </div>
                 </div>
               ))}
             </div>

@@ -145,7 +145,7 @@ export function DayCard({
   );
 }
 
-export function Legend() {
+export function Legend({ showSelected = false }: { showSelected?: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-gray-600">
       {(['available', 'busy', 'unavailable'] as SlotStatus[]).map((s) => (
@@ -153,9 +153,11 @@ export function Legend() {
           <span className={cx('h-2.5 w-2.5 rounded-full', DOT[s])} /> {STATUS_TEXT[s]}
         </span>
       ))}
-      <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-full bg-selected" /> Selecionado
-      </span>
+      {showSelected && (
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-selected" /> Selecionado
+        </span>
+      )}
     </div>
   );
 }

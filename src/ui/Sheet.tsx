@@ -54,7 +54,7 @@ export function Sheet({
         <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-gray-300 lg:hidden" />
         {title && (
           <div className="flex items-center justify-between gap-2 px-5 pt-3 pb-2">
-            <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+            <h2 className="line-clamp-2 min-w-0 text-lg leading-snug font-bold tracking-tight">{title}</h2>
             <button
               type="button"
               aria-label="Fechar"

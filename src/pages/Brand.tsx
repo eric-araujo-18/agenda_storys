@@ -30,11 +30,11 @@ export function BrandPage() {
       <section className="card p-4">
         <SectionTitle>Logomarca</SectionTitle>
         <div className="flex items-center gap-4">
-          <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[repeating-conic-gradient(#f3f4f6_0%_25%,#fff_0%_50%)] bg-[length:16px_16px] ring-1 ring-black/10">
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[repeating-conic-gradient(#f3f4f6_0%_25%,#fff_0%_50%)] bg-[length:16px_16px] ring-1 ring-black/10">
             {logo ? <img src={logo.src} alt="Logomarca" className="max-h-full max-w-full object-contain" /> : <ImagePlus className="h-8 w-8 text-gray-400" />}
           </div>
-          <div className="flex flex-col gap-2">
-            <Button variant="primary" icon={<ImagePlus className="h-4 w-4" />} disabled={busy} onClick={() => fileRef.current?.click()}>
+          <div className="flex min-w-0 flex-col gap-2">
+            <Button variant="primary" className="px-3.5 text-sm" icon={<ImagePlus className="h-4 w-4" />} disabled={busy} onClick={() => fileRef.current?.click()}>
               {logo ? 'Trocar logomarca' : 'Enviar logomarca'}
             </Button>
             {brand.logoAssetId && (

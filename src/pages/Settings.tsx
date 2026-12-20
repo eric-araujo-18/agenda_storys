@@ -12,7 +12,7 @@ import { downloadBlob } from '../engine/export';
 import { emptyAgenda, type AgendaData } from '../lib/schedule';
 import { EMPTY_BRAND, type Brand } from '../lib/brand';
 import { todayKey } from '../lib/dates';
-import { Button, Field, SectionTitle, Segmented, Slider, Toggle, inputClass } from '../ui/controls';
+import { Button, Field, SectionTitle, Segmented, Slider, Toggle, TwoLineLabel, inputClass } from '../ui/controls';
 import { ConfirmDialog } from '../ui/Sheet';
 
 const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -93,8 +93,8 @@ export function SettingsPage() {
           value={s.exportDefaults.format}
           onChange={(format) => s.set({ exportDefaults: { ...s.exportDefaults, format } })}
           options={[
-            { value: 'png', label: 'PNG (máxima qualidade)' },
-            { value: 'jpg', label: 'JPG (arquivo menor)' },
+            { value: 'png', label: <TwoLineLabel title="PNG" sub="máxima qualidade" /> },
+            { value: 'jpg', label: <TwoLineLabel title="JPG" sub="arquivo menor" /> },
           ]}
         />
         {s.exportDefaults.format === 'jpg' && (
@@ -186,8 +186,9 @@ export function SettingsPage() {
       <section className="card mt-3 p-4">
         <SectionTitle>Dados</SectionTitle>
         <Button variant="ghost" className="text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmReset(true)}>
-          Apagar todos os dados deste aparelho
+          Apagar todos os dados
         </Button>
+        <p className="mt-1 text-xs text-gray-500">Remove agenda, projetos, imagens e configurações deste aparelho.</p>
       </section>
 
       <ConfirmDialog

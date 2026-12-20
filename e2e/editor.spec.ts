@@ -127,7 +127,7 @@ test.describe('Editor', () => {
 
     // o texto do período some da arte (camadas mostram que não aparece)
     await openTool(page, 'Camadas');
-    await expect(page.getByText(/sem conteúdo \(não aparece\)/).first()).toBeVisible();
+    await expect(page.getByText(/vazio, não aparece/).first()).toBeVisible();
 
     // volta a mostrar
     await openTool(page, 'Datas');

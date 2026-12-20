@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarCog, ChevronRight, Download, Palette, Plus, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, CalendarCog, Check, ChevronRight, Download, Palette, Plus, Sparkles, Star } from 'lucide-react';
 import { addDays, formatDayMonth, formatHuman, todayKey, weekdayName } from '../lib/dates';
 import { THEME_LABELS, defaultStoryPeriod, suggestThemes } from '../lib/periods';
 import { countStatuses, getDayInfo, getDays } from '../lib/schedule';
 import { useAgendaData } from '../store/agenda';
+import { useBrand } from '../store/brand';
 import { sortedProjects, useProjects } from '../store/projects';
 import { useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
@@ -12,7 +13,7 @@ import { findTemplate } from '../templates/builtin';
 import { StoryThumb } from '../components/Thumb';
 import { TemplateCard, TemplatePreviewSheet } from '../components/TemplatePreview';
 import { createStory } from '../components/storyActions';
-import { Button, SectionTitle, cx, inputClass } from '../ui/controls';
+import { Button, SectionTitle, cx, inputClass, mx } from '../ui/controls';
 import { DEFAULT_DISPLAY } from '../engine/types';
 import { timeAgo } from './Projects';
 
@@ -88,7 +89,7 @@ export function DashboardPage() {
               placeholder="Como podemos te chamar?"
               value={nameDraft}
               onChange={(e) => setNameDraft(e.target.value)}
-              className={`${inputClass} h-11`}
+              className={mx(inputClass, 'h-11')}
             />
             <Button type="submit" variant="soft" disabled={!nameDraft.trim()}>
               Salvar
@@ -109,16 +110,18 @@ export function DashboardPage() {
         </span>
         <span className="relative min-w-0 flex-1">
           <span className="block text-xl font-extrabold">Criar novo Story</span>
-          <span className="block text-sm text-white/85">Período, modelo e pronto para compartilhar</span>
+          <span className="block text-sm leading-snug text-white/85">Escolha período e modelo</span>
         </span>
         <ArrowRight className="relative h-6 w-6 transition group-active:translate-x-1" />
       </button>
+
+      <SetupCard />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section>
           <SectionTitle
             action={
-              <button type="button" onClick={() => navigate('/agenda')} className="text-sm font-semibold text-brand-700">
+              <button type="button" onClick={() => navigate('/agenda')} className={linkAction}>
                 Abrir agenda
               </button>
             }
@@ -197,7 +200,7 @@ export function DashboardPage() {
             <SectionTitle
               action={
                 recent.length > 0 && (
-                  <button type="button" onClick={() => navigate('/projetos')} className="text-sm font-semibold text-brand-700">
+                  <button type="button" onClick={() => navigate('/projetos')} className={linkAction}>
                     Ver todos
                   </button>
                 )
@@ -241,7 +244,7 @@ export function DashboardPage() {
           <div>
             <SectionTitle
               action={
-                <button type="button" onClick={() => navigate('/modelos')} className="text-sm font-semibold text-brand-700">
+                <button type="button" onClick={() => navigate('/modelos')} className={linkAction}>
                   Ver modelos
                 </button>
               }
@@ -296,6 +299,75 @@ export function DashboardPage() {
   );
 }
 
+/**
+ * Primeiros passos: guia quem acabou de instalar sem bloquear nada. Some quando
+ * tudo foi feito ou quando a pessoa toca em "Ocultar".
+ */
+function SetupCard() {
+  const navigate = useNavigate();
+  const scheduleReviewed = useSettings((s) => s.scheduleReviewed);
+  const dismissed = useSettings((s) => s.setupDismissed);
+  const setSettings = useSettings((s) => s.set);
+  const brand = useBrand((s) => s.brand);
+  const exportedOnce = useProjects((s) => Object.values(s.projects).some((p) => !!p.lastExportAt));
+  const brandDone = !!(brand.logoAssetId || brand.professionalName.trim() || brand.companyName.trim() || brand.instagram.trim());
+
+  const steps = [
+    { done: scheduleReviewed, title: 'Confira seus dias e horários', text: 'Os horários iniciais são só um exemplo', to: '/agenda/horarios' },
+    { done: brandDone, title: 'Adicione sua marca', text: 'Nome, logo e @ entram nas artes', to: '/identidade' },
+    { done: exportedOnce, title: 'Crie e compartilhe um Story', text: 'Escolha o período, o modelo e pronto', to: '/criar' },
+  ];
+  const doneCount = steps.filter((st) => st.done).length;
+  if (dismissed || doneCount === steps.length) return null;
+
+  return (
+    <section className="card mt-4 p-4" aria-label="Primeiros passos">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] font-bold tracking-tight">Primeiros passos</h2>
+          <p className="text-xs text-gray-500">
+            {doneCount} de {steps.length} concluídos
+          </p>
+        </div>
+        <button type="button" onClick={() => setSettings({ setupDismissed: true })} className={cx(linkAction, 'text-gray-500')}>
+          Ocultar
+        </button>
+      </div>
+      <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-gray-100">
+        <div className="gradient-brand h-full rounded-full transition-all" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+      </div>
+      <ol className="-mx-2 mt-2">
+        {steps.map((st, i) => (
+          <li key={st.to}>
+            <button
+              type="button"
+              onClick={() => navigate(st.to)}
+              className="focus-ring flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left active:bg-gray-50"
+            >
+              <span
+                className={cx(
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold',
+                  st.done ? 'bg-green-100 text-green-700' : 'bg-brand-50 text-brand-700',
+                )}
+              >
+                {st.done ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className={cx('block text-sm font-semibold', st.done && 'text-gray-400 line-through')}>{st.title}</span>
+                {!st.done && <span className="block text-xs text-gray-500">{st.text}</span>}
+              </span>
+              {!st.done && <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" />}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Link de texto no título da seção, com área de toque de 40px sem mudar o layout. */
+const linkAction = 'focus-ring -my-2 -mr-1.5 flex h-10 items-center rounded-lg px-1.5 text-sm font-semibold text-brand-700 active:bg-brand-50';
+
 function Stat({ value, label, tone }: { value: number; label: string; tone: 'green' | 'red' | 'violet' }) {
   return (
     <div
@@ -315,8 +387,8 @@ function Stat({ value, label, tone }: { value: number; label: string; tone: 'gre
 function Shortcut({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className="card focus-ring flex items-center gap-3 p-3.5 text-left active:bg-gray-50">
-      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600">{icon}</span>
-      <span className="text-sm font-semibold">{label}</span>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">{icon}</span>
+      <span className="min-w-0 text-sm leading-tight font-semibold">{label}</span>
     </button>
   );
 }

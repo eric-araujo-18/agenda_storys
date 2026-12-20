@@ -21,6 +21,12 @@ interface SettingsStore {
   favorites: string[];
   userTemplates: UserTemplate[];
   lastProjectId: string | null;
+  /** O usuário já abriu a tela de horários (os horários iniciais são só exemplo). */
+  scheduleReviewed: boolean;
+  /** Cartão "Primeiros passos" do início foi dispensado. */
+  setupDismissed: boolean;
+  /** Dicas de uso já vistas (ex.: 'editor'). */
+  seenTips: string[];
   set: (patch: Partial<Omit<SettingsStore, 'set' | 'toggleFavorite' | 'addTemplate' | 'removeTemplate'>>) => void;
   toggleFavorite: (templateId: string) => void;
   addTemplate: (t: UserTemplate) => void;
@@ -39,6 +45,9 @@ export const useSettings = create<SettingsStore>()(
       favorites: [],
       userTemplates: [],
       lastProjectId: null,
+      scheduleReviewed: false,
+      setupDismissed: false,
+      seenTips: [],
       set: (patch) => set(patch),
       toggleFavorite: (id) => {
         const favs = get().favorites;

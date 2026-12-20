@@ -48,10 +48,11 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type="button"
       className={mx(
-        'focus-ring inline-flex shrink-0 items-center justify-center font-semibold transition disabled:pointer-events-none disabled:opacity-45',
+        'focus-ring inline-flex items-center justify-center font-semibold transition disabled:pointer-events-none disabled:opacity-45',
         VARIANTS[variant],
         SIZES[size],
-        block && 'w-full',
+        // "block" ocupa o espaço que sobra, mas pode encolher ao lado de outro botão
+        block ? 'w-full min-w-0' : 'shrink-0',
         className,
       )}
       {...rest}
@@ -210,7 +211,7 @@ export function Segmented<T extends string | number>({
           onClick={() => onChange(o.value)}
           className={cx(
             'focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-lg font-semibold transition',
-            size === 'sm' ? 'h-8 text-xs' : 'h-10 text-sm',
+            size === 'sm' ? 'h-8 text-xs' : 'min-h-10 py-1 text-sm',
             o.value === value ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-600',
           )}
         >
@@ -219,6 +220,16 @@ export function Segmented<T extends string | number>({
         </button>
       ))}
     </div>
+  );
+}
+
+/** Rótulo curto com uma explicação menor embaixo (cabe em botões estreitos). */
+export function TwoLineLabel({ title, sub }: { title: ReactNode; sub: ReactNode }) {
+  return (
+    <span className="flex min-w-0 flex-col items-center leading-tight">
+      <span>{title}</span>
+      <span className="truncate text-[11px] font-medium opacity-70">{sub}</span>
+    </span>
   );
 }
 

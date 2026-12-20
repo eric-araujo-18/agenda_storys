@@ -10,6 +10,7 @@ import {
   Download,
   Eye,
   Grid3x3,
+  Hand,
   ImageIcon,
   Layers,
   LayoutTemplate,
@@ -58,7 +59,7 @@ import { flushProjectWrites, useProjects } from '../store/projects';
 import { useSettings } from '../store/settings';
 import { toast, useUi } from '../store/ui';
 import { Sheet } from '../ui/Sheet';
-import { Button, IconButton, Segmented, Slider, cx } from '../ui/controls';
+import { Button, IconButton, Segmented, Slider, TwoLineLabel, cx } from '../ui/controls';
 
 /* ------------------------------------------------------------------------ */
 
@@ -324,9 +325,9 @@ function TopBar({ onPreview, onExport }: { onPreview: () => void; onExport: () =
             maxLength={60}
             onChange={(e) => update((p) => ({ ...p, name: e.target.value }), 'name')}
             onBlur={(e) => !e.target.value.trim() && update((p) => ({ ...p, name: 'Meu Story' }))}
-            className="w-full truncate rounded-lg bg-transparent px-1.5 text-[15px] font-bold outline-none focus:bg-gray-50 focus:ring-2 focus:ring-brand-500"
+            className="h-8 w-full truncate rounded-lg bg-transparent px-1.5 text-[15px] font-bold outline-none focus:bg-gray-50 focus:ring-2 focus:ring-brand-500"
           />
-          <p className="truncate px-1.5 text-[11px] text-gray-500" aria-live="polite">
+          <p className="-mt-0.5 truncate px-1.5 text-[11px] leading-tight text-gray-500" aria-live="polite">
             {dirty ? 'Salvando…' : 'Salvo'}
           </p>
         </div>
@@ -427,6 +428,8 @@ function CanvasArea({ onPreview }: { onPreview: () => void }) {
         </div>
       )}
 
+      {!multi && !showSplit && <FirstUseTip />}
+
       {/* zoom (no celular com painel aberto, use o gesto de pinça) */}
       {(!compact || s.zoom > 1) && (
       <div className="absolute right-2 bottom-2 z-10 flex items-center gap-0.5 rounded-full bg-white/95 p-1 shadow ring-1 ring-black/5">
@@ -435,7 +438,7 @@ function CanvasArea({ onPreview }: { onPreview: () => void }) {
             <IconButton label="Diminuir zoom" className="h-8 w-8" disabled={s.zoom <= 1} onClick={() => s.setView(Math.max(1, s.zoom / 1.25), s.zoom / 1.25 <= 1 ? { x: 0, y: 0 } : s.pan)}>
               <Minus className="h-4 w-4" />
             </IconButton>
-            <button type="button" className="min-w-11 text-xs font-bold" onClick={() => s.setView(1, { x: 0, y: 0 })} aria-label="Ajustar à tela">
+            <button type="button" className="focus-ring h-8 min-w-11 rounded-full text-xs font-bold tabular-nums" onClick={() => s.setView(1, { x: 0, y: 0 })} aria-label="Ajustar à tela">
               {Math.round(s.zoom * 100)}%
             </button>
             <IconButton label="Aumentar zoom" className="h-8 w-8" disabled={s.zoom >= 6} onClick={() => s.setView(Math.min(6, s.zoom * 1.25), s.pan)}>
@@ -569,9 +572,14 @@ function MobilePanel({ issues }: { issues: Issue[] }) {
       </div>
     );
   }
+  return <MobileToolStrip issues={issues} tool={tool} selectedId={selectedId} project={project} />;
+}
+
+function MobileToolStrip({ issues, tool, selectedId, project }: { issues: Issue[]; tool: ToolId | null; selectedId: string | null; project: Project }) {
+  const strip = useScrollEdges<HTMLDivElement>();
   return (
-    <nav aria-label="Ferramentas" className="pb-safe z-10 shrink-0 border-t border-black/5 bg-white">
-      <div className="scrollbar-none flex gap-1 overflow-x-auto px-2 py-2">
+    <nav aria-label="Ferramentas" className="pb-safe relative z-10 shrink-0 border-t border-black/5 bg-white">
+      <div ref={strip.ref} onScroll={strip.update} className="scrollbar-none flex gap-1 overflow-x-auto px-2 py-2">
         {TOOLS.map((t) => (
           <button
             key={t.id}
@@ -586,7 +594,62 @@ function MobilePanel({ issues }: { issues: Issue[] }) {
           </button>
         ))}
       </div>
+      {/* há mais ferramentas para os lados: esmaece a borda e oferece uma seta */}
+      {!strip.atStart && <div aria-hidden className="pointer-events-none absolute top-0 bottom-0 left-0 w-6 bg-linear-to-r from-white" />}
+      {!strip.atEnd && (
+        <div aria-hidden className="pointer-events-none absolute top-2 right-0 flex h-16 w-10 items-center justify-end bg-linear-to-l from-white from-35% pr-1 text-gray-400">
+          <ChevronRight className="h-5 w-5" />
+        </div>
+      )}
     </nav>
+  );
+}
+
+/** Acompanha se uma faixa com rolagem horizontal está no começo e/ou no fim. */
+function useScrollEdges<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [edges, setEdges] = useState({ atStart: true, atEnd: true });
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const atStart = el.scrollLeft <= 2;
+    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+    setEdges((e) => (e.atStart === atStart && e.atEnd === atEnd ? e : { atStart, atEnd }));
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [update]);
+  return { ref, update, ...edges };
+}
+
+/** Dica mostrada uma única vez, até a pessoa tocar em "Entendi" ou selecionar algo. */
+function FirstUseTip() {
+  const seen = useSettings((s) => s.seenTips.includes('editor'));
+  const selectedId = useEditor((s) => s.selectedId);
+  const tool = useEditor((s) => s.tool);
+  const dismiss = useCallback(() => {
+    const st = useSettings.getState();
+    if (!st.seenTips.includes('editor')) st.set({ seenTips: [...st.seenTips, 'editor'] });
+  }, []);
+  useEffect(() => {
+    if (!seen && (selectedId || tool)) dismiss();
+  }, [seen, selectedId, tool, dismiss]);
+  if (seen) return null;
+  return (
+    <div role="note" className="animate-pop pointer-events-none absolute inset-x-2 top-2 z-10 mx-auto flex max-w-sm items-start gap-2.5 rounded-2xl bg-ink/95 p-3 text-white shadow-lg">
+      <Hand className="mt-0.5 h-5 w-5 shrink-0 text-brand-300" />
+      <p className="min-w-0 flex-1 text-[13px] leading-snug">
+        <b>Toque</b> em um texto ou na agenda para editar. <b>Arraste</b> para mover e use <b>dois dedos</b> para aproximar.
+      </p>
+      <button type="button" onClick={dismiss} className="focus-ring pointer-events-auto -my-1 h-9 shrink-0 rounded-xl bg-white/15 px-3 text-xs font-bold active:bg-white/25">
+        Entendi
+      </button>
+    </div>
   );
 }
 
@@ -900,8 +963,8 @@ function ExportSheet({ open, onClose, issues }: { open: boolean; onClose: () => 
             value={settings.format}
             onChange={(format) => update((p) => ({ ...p, exportSettings: { ...p.exportSettings, format } }))}
             options={[
-              { value: 'png', label: 'PNG (máxima qualidade)' },
-              { value: 'jpg', label: 'JPG (arquivo menor)' },
+              { value: 'png', label: <TwoLineLabel title="PNG" sub="máxima qualidade" /> },
+              { value: 'jpg', label: <TwoLineLabel title="JPG" sub="arquivo menor" /> },
             ]}
           />
         </div>

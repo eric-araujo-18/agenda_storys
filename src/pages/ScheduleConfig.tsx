@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, Copy, Moon, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { WEEKDAY_LONG, WEEK_ORDER, formatHuman, isDateKey, todayKey } from '../lib/dates';
 import { summarizeSchedule } from '../lib/schedule';
 import { useAgenda } from '../store/agenda';
+import { useSettings } from '../store/settings';
 import { toast } from '../store/ui';
 import { DayScheduleEditor } from '../components/DayScheduleEditor';
 import { Button, Field, SectionTitle, cx, inputClass } from '../ui/controls';
@@ -18,6 +19,11 @@ export function ScheduleConfigPage() {
   const [newOff, setNewOff] = useState(todayKey());
 
   const special = Object.entries(overrides).sort(([a], [b]) => (a < b ? -1 : 1));
+
+  // Abrir esta tela conta como "conferi meus horários" no cartão de primeiros passos.
+  useEffect(() => {
+    if (!useSettings.getState().scheduleReviewed) useSettings.getState().set({ scheduleReviewed: true });
+  }, []);
 
   return (
     <div className="mx-auto max-w-3xl px-4 pt-4 pb-6">

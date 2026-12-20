@@ -5,7 +5,7 @@ import { describePeriod } from '../lib/periods';
 import { sortedProjects, useProjects } from '../store/projects';
 import { toast } from '../store/ui';
 import { StoryThumb } from '../components/Thumb';
-import { Button, EmptyState, Field, inputClass } from '../ui/controls';
+import { Button, EmptyState, Field, inputClass, mx } from '../ui/controls';
 import { ConfirmDialog, Sheet } from '../ui/Sheet';
 import type { Project } from '../engine/types';
 
@@ -63,7 +63,7 @@ export function ProjectsPage() {
           placeholder="Buscar projetos"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className={`${inputClass} pl-10`}
+          className={mx(inputClass, 'pl-10')}
         />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
@@ -76,7 +76,7 @@ export function ProjectsPage() {
               <button type="button" className="min-w-0 flex-1 text-left" onClick={() => navigate(`/editor/${p.id}`)}>
                 <span className="block truncate text-[13px] font-bold">{p.name}</span>
                 <span className="block truncate text-[11px] text-gray-500 first-letter:uppercase">{describePeriod(p.period)}</span>
-                <span className="block text-[11px] text-gray-400">Editado {timeAgo(p.updatedAt)}</span>
+                <span className="block truncate text-[11px] text-gray-400">Editado {timeAgo(p.updatedAt)}</span>
               </button>
               <button
                 type="button"

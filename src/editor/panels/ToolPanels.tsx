@@ -269,9 +269,9 @@ export function LayersPanel() {
             >
               <button type="button" onClick={() => select(el.id)} className="min-w-0 flex-1 py-2.5 text-left">
                 <span className="block truncate text-sm font-semibold">{elementLabel(el)}</span>
-                <span className="block text-[11px] text-gray-500">
+                <span className="block truncate text-[11px] text-gray-500">
                   {el.type === 'text' ? 'Texto' : el.type === 'image' ? 'Imagem' : el.type === 'calendar' ? 'Agenda' : 'Forma'}
-                  {!rendered && !el.hidden && ' · sem conteúdo (não aparece)'}
+                  {!rendered && !el.hidden && ' · vazio, não aparece'}
                 </span>
               </button>
               <IconToggle label={el.hidden ? 'Mostrar' : 'Ocultar'} onClick={() => updateElement(el.id, { hidden: !el.hidden })}>
