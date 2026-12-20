@@ -12,6 +12,7 @@ import { BLANK_TEMPLATE, TEMPLATES, TEMPLATE_CATEGORIES, type TemplateCategory, 
 import { TemplateCard, TemplatePreviewSheet } from '../components/TemplatePreview';
 import { createStory } from '../components/storyActions';
 import { Chip, Field, SectionTitle, Toggle, inputClass } from '../ui/controls';
+import { HScroll } from '../ui/HScroll';
 
 type PresetId = 'today' | 'tomorrow' | 'week' | 'nextweek' | 'fortnight' | 'month' | 'nextmonth' | 'custom';
 
@@ -89,13 +90,13 @@ export function NewStoryPage() {
     <div className="mx-auto max-w-5xl px-4 pt-4 pb-6">
       <section className="card p-4">
         <SectionTitle>1. Período da agenda</SectionTitle>
-        <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+        <HScroll wrapLg wrapperClassName="-mx-4" className="gap-2 px-4 pb-1">
           {PRESETS.map((p) => (
             <Chip key={p.id} active={preset === p.id} onClick={() => setPreset(p.id)}>
               {p.label}
             </Chip>
           ))}
-        </div>
+        </HScroll>
         {preset === 'custom' && (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Field label="De">
@@ -159,13 +160,13 @@ export function NewStoryPage() {
 
       <section className="mt-5">
         <SectionTitle>3. Escolha um modelo</SectionTitle>
-        <div className="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
+        <HScroll wrapLg fade="app" wrapperClassName="-mx-4 mb-3" className="gap-2 px-4">
           {(['Sugeridos', 'Todos', ...TEMPLATE_CATEGORIES] as const).map((c) => (
             <Chip key={c} active={category === c} onClick={() => setCategory(c)}>
               {c === 'Sugeridos' ? '✨ Sugeridos' : c}
             </Chip>
           ))}
-        </div>
+        </HScroll>
         {category === 'Sugeridos' && suggestions.length > 0 && (
           <p className="mb-3 flex items-center gap-1.5 text-xs text-gray-600">
             <Sparkles className="h-3.5 w-3.5 text-amber-500" />

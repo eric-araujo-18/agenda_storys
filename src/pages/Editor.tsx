@@ -4,8 +4,11 @@ import {
   ArrowLeft,
   CalendarDays,
   CalendarRange,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Copy,
   Download,
   Eye,
@@ -18,6 +21,7 @@ import {
   Maximize,
   Minus,
   Palette,
+  PenLine,
   Plus,
   Redo2,
   ShieldCheck,
@@ -59,6 +63,7 @@ import { flushProjectWrites, useProjects } from '../store/projects';
 import { useSettings } from '../store/settings';
 import { toast, useUi } from '../store/ui';
 import { Sheet } from '../ui/Sheet';
+import { useScrollEdges } from '../ui/HScroll';
 import { Button, IconButton, Segmented, Slider, TwoLineLabel, cx } from '../ui/controls';
 
 /* ------------------------------------------------------------------------ */
@@ -215,7 +220,7 @@ function EditorScreen() {
             {!desktop && <MobilePanel issues={issues} />}
           </div>
           {desktop && (
-            <aside className="flex w-[380px] shrink-0 flex-col border-l border-black/5 bg-white">
+            <aside className="flex w-[380px] shrink-0 flex-col border-l border-black/5 bg-white xl:w-[420px]">
               <PanelHost issues={issues} desktop />
             </aside>
           )}
@@ -371,6 +376,7 @@ function CanvasArea({ onPreview }: { onPreview: () => void }) {
   }, []);
   const onRequestEdit = useCallback((id: string) => useEditor.getState().editText(id), []);
   const onViewChange = useCallback((zoom: number, pan: { x: number; y: number }) => useEditor.getState().setView(zoom, pan), []);
+  const onDragStateChange = useCallback((dragging: boolean) => useEditor.getState().setDragging(dragging), []);
 
   return (
     <div className="relative min-h-0 flex-1">
@@ -392,6 +398,7 @@ function CanvasArea({ onPreview }: { onPreview: () => void }) {
             onSelect={onSelect}
             onRequestEdit={onRequestEdit}
             onChange={onChange}
+            onDragStateChange={onDragStateChange}
             showSafeZones={settings.showSafeZones}
             showGrid={settings.showGrid}
             snap={settings.snap}
@@ -564,7 +571,14 @@ function MobilePanel({ issues }: { issues: Issue[] }) {
   const tool = useEditor((s) => s.tool);
   const selectedId = useEditor((s) => s.selectedId);
   const project = useEditor((s) => s.project)!;
-  const open = !!tool || !!selectedId;
+  const dragging = useEditor((s) => s.dragging);
+  const collapsedNow = useEditor((s) => s.panelCollapsed);
+  // Enquanto um elemento é arrastado o painel não abre, não fecha e não muda de tamanho:
+  // a arte encolheria sob o dedo e o texto "pularia" de lugar.
+  const frozen = useRef({ open: !!tool || !!selectedId, collapsed: collapsedNow });
+  if (!dragging) frozen.current = { open: !!tool || !!selectedId, collapsed: collapsedNow };
+  const { open, collapsed } = frozen.current;
+  if (open && collapsed) return <CollapsedPanelBar />;
   if (open) {
     return (
       <div className="pb-safe z-10 flex h-[42dvh] max-h-[440px] min-h-[250px] shrink-0 flex-col rounded-t-3xl bg-white shadow-[0_-8px_30px_-12px_rgba(30,27,75,0.25)]">
@@ -573,6 +587,58 @@ function MobilePanel({ issues }: { issues: Issue[] }) {
     );
   }
   return <MobileToolStrip issues={issues} tool={tool} selectedId={selectedId} project={project} />;
+}
+
+/**
+ * Painel recolhido: mesma altura da barra de ferramentas (a arte não muda de tamanho),
+ * com as ações rápidas do elemento selecionado.
+ */
+function CollapsedPanelBar() {
+  const selectedId = useEditor((s) => s.selectedId);
+  const tool = useEditor((s) => s.tool);
+  const el = useEditor((s) => s.project?.design.elements.find((e) => e.id === s.selectedId));
+  const { setPanelCollapsed, select, setTool, duplicateElement, removeElement, editText } = useEditor.getState();
+  const isBg = selectedId === BACKGROUND_ID;
+  const title = el ? elementLabel(el) : isBg ? 'Fundo' : tool ? TOOL_TITLES[tool] : '';
+  const editable = !!el && !el.locked;
+  return (
+    <div role="toolbar" aria-label={`Ações: ${title}`} className="pb-safe z-10 shrink-0 border-t border-black/5 bg-white">
+      <div className="flex gap-1 px-2 py-2">
+        <BarButton label="Opções" aria="Mostrar opções" icon={<ChevronUp className="h-5 w-5" />} onClick={() => setPanelCollapsed(false)} />
+        {el?.type === 'text' && editable && (
+          <BarButton label="Escrever" aria="Editar texto" icon={<PenLine className="h-5 w-5" />} onClick={() => editText(el.id)} />
+        )}
+        {editable && <BarButton label="Duplicar" icon={<Copy className="h-5 w-5" />} onClick={() => duplicateElement(el.id)} />}
+        {editable && (
+          <BarButton label="Excluir" icon={<Trash2 className="h-5 w-5" />} className="text-red-600" onClick={() => removeElement(el.id)} />
+        )}
+        <BarButton
+          label="Concluído"
+          aria="Fechar painel"
+          icon={<Check className="h-5 w-5" />}
+          className="bg-brand-50 text-brand-700"
+          onClick={() => (el || isBg ? select(null) : setTool(null))}
+        />
+      </div>
+    </div>
+  );
+}
+
+function BarButton({ label, aria, icon, onClick, className }: { label: string; aria?: string; icon: ReactNode; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={aria}
+      onClick={onClick}
+      className={cx(
+        'focus-ring flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold text-gray-700 active:bg-gray-100',
+        className,
+      )}
+    >
+      {icon}
+      <span className="max-w-full truncate px-0.5">{label}</span>
+    </button>
+  );
 }
 
 function MobileToolStrip({ issues, tool, selectedId, project }: { issues: Issue[]; tool: ToolId | null; selectedId: string | null; project: Project }) {
@@ -605,28 +671,6 @@ function MobileToolStrip({ issues, tool, selectedId, project }: { issues: Issue[
   );
 }
 
-/** Acompanha se uma faixa com rolagem horizontal está no começo e/ou no fim. */
-function useScrollEdges<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [edges, setEdges] = useState({ atStart: true, atEnd: true });
-  const update = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    const atStart = el.scrollLeft <= 2;
-    const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
-    setEdges((e) => (e.atStart === atStart && e.atEnd === atEnd ? e : { atStart, atEnd }));
-  }, []);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [update]);
-  return { ref, update, ...edges };
-}
-
 /** Dica mostrada uma única vez, até a pessoa tocar em "Entendi" ou selecionar algo. */
 function FirstUseTip() {
   const seen = useSettings((s) => s.seenTips.includes('editor'));
@@ -644,7 +688,7 @@ function FirstUseTip() {
     <div role="note" className="animate-pop pointer-events-none absolute inset-x-2 top-2 z-10 mx-auto flex max-w-sm items-start gap-2.5 rounded-2xl bg-ink/95 p-3 text-white shadow-lg">
       <Hand className="mt-0.5 h-5 w-5 shrink-0 text-brand-300" />
       <p className="min-w-0 flex-1 text-[13px] leading-snug">
-        <b>Toque</b> em um texto ou na agenda para editar. <b>Arraste</b> para mover e use <b>dois dedos</b> para aproximar.
+        <b>Arraste</b> para mover e <b>toque</b> para ver as opções e escrever. Use <b>dois dedos</b> para aproximar.
       </p>
       <button type="button" onClick={dismiss} className="focus-ring pointer-events-auto -my-1 h-9 shrink-0 rounded-xl bg-white/15 px-3 text-xs font-bold active:bg-white/25">
         Entendi
@@ -709,9 +753,9 @@ function PanelHost({ issues, desktop }: { issues: Issue[]; desktop?: boolean }) 
   if (!body) {
     return (
       <div className="flex flex-1 flex-col overflow-y-auto p-5">
-        <p className="text-sm font-bold">Toque em um elemento para editar</p>
+        <p className="text-sm font-bold">Clique em um elemento para editar</p>
         <p className="mt-1 text-sm text-gray-500">
-          Arraste para mover, use as alças para redimensionar e girar. Toque duas vezes em um texto para escrever.
+          Arraste para mover, use as alças para redimensionar e girar. Clique duas vezes em um texto para escrever.
         </p>
         <div className="mt-5">
           <p className="mb-2 text-[13px] font-semibold text-gray-600">Verificação</p>
@@ -725,6 +769,11 @@ function PanelHost({ issues, desktop }: { issues: Issue[]; desktop?: boolean }) 
   return (
     <>
       <div className="flex shrink-0 items-center gap-1 px-4 pt-2 pb-1">
+        {!desktop && (
+          <IconButton label="Recolher painel" className="-ml-2 h-9 w-9 text-gray-500" onClick={() => useEditor.getState().setPanelCollapsed(true)}>
+            <ChevronDown className="h-5 w-5" />
+          </IconButton>
+        )}
         <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{title}</h2>
         {el && !el.locked && (
           <>

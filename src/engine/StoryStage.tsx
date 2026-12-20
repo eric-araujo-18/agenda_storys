@@ -394,6 +394,8 @@ export interface EditStageProps extends StoryContentProps {
   onSelect: (id: string | null) => void;
   onRequestEdit: (id: string) => void;
   onChange: (id: string, patch: Partial<StoryElement>) => void;
+  /** Início/fim do arrasto de um elemento (a tela não deve mudar de tamanho no meio do gesto). */
+  onDragStateChange?: (dragging: boolean) => void;
   showSafeZones: boolean;
   showGrid: boolean;
   snap: boolean;
@@ -446,6 +448,7 @@ export function EditStage(props: EditStageProps) {
   const isView = (n: Konva.Node) => n === (viewRef.current as Konva.Node | null);
   const inGesture = () => !!pinch.current || Date.now() - pinchEndedAt.current < 350;
   const liveWidth = useRef<number | undefined>(undefined);
+  const draggingEl = useRef(false);
   const bgCanvas = useBackgroundCanvas(props.background);
   const layouts = useCalendarLayouts(elements, props.page, props.fontsVersion);
 
@@ -499,11 +502,10 @@ export function EditStage(props: EditStageProps) {
   const handlers: NodeHandlers = useMemo(
     () => ({
       onSelect: (id) => {
-        const p = propsRef.current;
+        // Um toque só seleciona. Escrever no texto é com dois toques (ou pelo painel), para que
+        // tocar no texto para arrastá-lo nunca abra a tela de edição por engano.
         if (inGesture()) return;
-        const el = elRef.current.find((e) => e.id === id);
-        if (p.selectedId === id && el?.type === 'text' && !el.locked) p.onRequestEdit(id);
-        else p.onSelect(id);
+        propsRef.current.onSelect(id);
       },
       onDblTap: (id) => {
         const el = elRef.current.find((e) => e.id === id);
@@ -512,6 +514,8 @@ export function EditStage(props: EditStageProps) {
       onDragStart: (e) => {
         if (isView(e.target)) return;
         const id = e.target.id();
+        draggingEl.current = true;
+        propsRef.current.onDragStateChange?.(true);
         if (propsRef.current.selectedId !== id) propsRef.current.onSelect(id);
       },
       onDragMove: (e) => {
@@ -549,6 +553,10 @@ export function EditStage(props: EditStageProps) {
         if (isView(node)) return;
         clearSnap();
         propsRef.current.onChange(node.id(), { x: Math.round(node.x() * 10) / 10, y: Math.round(node.y() * 10) / 10 });
+        if (draggingEl.current) {
+          draggingEl.current = false;
+          propsRef.current.onDragStateChange?.(false);
+        }
       },
       onTransformStart: (e) => {
         const el = findEl(e.target.id());
@@ -596,6 +604,26 @@ export function EditStage(props: EditStageProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [fit],
   );
+
+  // Rede de segurança: se o navegador cancelar o gesto sem "dragend", libera o layout mesmo assim.
+  useEffect(() => {
+    let t = 0;
+    const release = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        if (draggingEl.current && !Konva.isDragging()) {
+          draggingEl.current = false;
+          propsRef.current.onDragStateChange?.(false);
+        }
+      }, 60);
+    };
+    const evs = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'] as const;
+    evs.forEach((ev) => window.addEventListener(ev, release));
+    return () => {
+      window.clearTimeout(t);
+      evs.forEach((ev) => window.removeEventListener(ev, release));
+    };
+  }, []);
 
   /* ------------------------------ gestos ------------------------------ */
 
@@ -716,9 +744,24 @@ export function EditStage(props: EditStageProps) {
     if (!inGesture()) propsRef.current.onSelect(BACKGROUND_ID);
   }, []);
 
+  // Altura do elemento selecionado na tela. Num texto baixo (arte pequena, painel aberto), as alças
+  // laterais empilhadas cobririam as pontas do texto e o toque para arrastar viraria "redimensionar".
+  const selScreenH = !selected
+    ? 0
+    : selected.type === 'text'
+      ? (() => {
+          const t = renderedText(selected, props.ctx);
+          return t ? measureTextElement(selected, t).height * scale : 0;
+        })()
+      : 'height' in selected
+        ? selected.height * scale
+        : 0;
+  const shortText = selected?.type === 'text' && isTouch && selScreenH < 56;
   const anchors =
     selected?.type === 'text'
-      ? ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']
+      ? shortText
+        ? ['top-left', 'top-right', 'bottom-left', 'bottom-right']
+        : ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'middle-left', 'middle-right']
       : selected?.type === 'image'
         ? ['top-left', 'top-right', 'bottom-left', 'bottom-right']
         : selected?.type === 'shape' && selected.shape === 'line'
@@ -810,7 +853,7 @@ export function EditStage(props: EditStageProps) {
           rotationSnapTolerance={5}
           flipEnabled={false}
           ignoreStroke
-          padding={4}
+          padding={isTouch ? 10 : 4}
           boundBoxFunc={(oldBox, newBox) => (Math.abs(newBox.width) < 16 || Math.abs(newBox.height) < 8 ? oldBox : newBox)}
         />
       </Layer>

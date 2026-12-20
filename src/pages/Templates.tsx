@@ -10,6 +10,7 @@ import { TEMPLATES, TEMPLATE_CATEGORIES, type TemplateCategory, findTemplate } f
 import { TemplateCard, TemplatePreviewSheet } from '../components/TemplatePreview';
 import { createStory } from '../components/storyActions';
 import { Chip, EmptyState, SectionTitle } from '../ui/controls';
+import { HScroll } from '../ui/HScroll';
 import { ConfirmDialog } from '../ui/Sheet';
 
 type Filter = { kind: 'all' } | { kind: 'fav' } | { kind: 'cat'; value: TemplateCategory } | { kind: 'theme'; value: ThemeId } | { kind: 'style'; value: StyleId };
@@ -46,7 +47,7 @@ export function TemplatesPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 pt-4 pb-6">
-      <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
+      <HScroll wrapLg fade="app" wrapperClassName="-mx-4" className="gap-2 px-4 pb-2">
         <Chip active={is({ kind: 'all' })} onClick={() => setFilter({ kind: 'all' })}>
           Todos
         </Chip>
@@ -59,8 +60,8 @@ export function TemplatesPage() {
             {c}
           </Chip>
         ))}
-      </div>
-      <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
+      </HScroll>
+      <HScroll wrapLg fade="app" wrapperClassName="-mx-4" className="gap-2 px-4 pb-2">
         {(Object.keys(THEME_LABELS) as ThemeId[]).map((th) => (
           <Chip
             key={th}
@@ -72,8 +73,8 @@ export function TemplatesPage() {
             {THEME_LABELS[th]}
           </Chip>
         ))}
-      </div>
-      <div className="scrollbar-none -mx-4 mb-4 flex gap-2 overflow-x-auto px-4">
+      </HScroll>
+      <HScroll wrapLg fade="app" wrapperClassName="-mx-4 mb-4" className="gap-2 px-4">
         {(Object.keys(STYLE_LABELS) as StyleId[]).map((st) => (
           <Chip
             key={st}
@@ -84,7 +85,7 @@ export function TemplatesPage() {
             {STYLE_LABELS[st]}
           </Chip>
         ))}
-      </div>
+      </HScroll>
 
       {showUser && userList.length > 0 && (
         <section className="mb-6">

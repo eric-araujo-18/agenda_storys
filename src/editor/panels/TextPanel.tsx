@@ -10,6 +10,7 @@ import { suggestTitles } from '../../lib/periods';
 import { countStatuses } from '../../lib/schedule';
 import { BRAND_TOKENS } from '../../lib/brand';
 import { Button, ColorField, Segmented, Slider, Toggle, cx } from '../../ui/controls';
+import { HScroll } from '../../ui/HScroll';
 
 const TABS = [
   { id: 'texto', label: 'Texto' },
@@ -24,7 +25,7 @@ export const TOKENS = [{ token: '{periodo}', label: 'Período' }, { token: '{mes
 
 export function TokenButtons({ onInsert }: { onInsert: (token: string) => void }) {
   return (
-    <div className="scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
+    <HScroll wrapLg wrapperClassName="-mx-4" className="gap-1.5 px-4 pb-1">
       {TOKENS.map((t) => (
         <button
           key={t.token}
@@ -35,7 +36,7 @@ export function TokenButtons({ onInsert }: { onInsert: (token: string) => void }
           + {t.label}
         </button>
       ))}
-    </div>
+    </HScroll>
   );
 }
 

@@ -14,6 +14,7 @@ import { StoryThumb } from '../components/Thumb';
 import { TemplateCard, TemplatePreviewSheet } from '../components/TemplatePreview';
 import { createStory } from '../components/storyActions';
 import { Button, SectionTitle, cx, inputClass, mx } from '../ui/controls';
+import { HScroll } from '../ui/HScroll';
 import { DEFAULT_DISPLAY } from '../engine/types';
 import { timeAgo } from './Projects';
 
@@ -78,7 +79,7 @@ export function DashboardPage() {
         </h2>
         {!userName && (
           <form
-            className="mt-2 flex gap-2"
+            className="mt-2 flex max-w-lg gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (nameDraft.trim()) setSettings({ userName: nameDraft.trim(), onboarded: true });
@@ -211,7 +212,7 @@ export function DashboardPage() {
             {recent.length === 0 ? (
               <p className="card p-4 text-sm text-gray-500">Suas artes aparecerão aqui depois que você criar o primeiro Story.</p>
             ) : (
-              <div className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+              <HScroll fade="app" wrapperClassName="-mx-4" className="gap-3 px-4 pb-1">
                 {recent.map((p) => (
                   <button
                     key={p.id}
@@ -237,7 +238,7 @@ export function DashboardPage() {
                     </span>
                   </button>
                 ))}
-              </div>
+              </HScroll>
             )}
           </div>
 
@@ -253,28 +254,28 @@ export function DashboardPage() {
             </SectionTitle>
             {favList.length === 0 ? (
               <p className="card flex items-center gap-2 p-4 text-sm text-gray-500">
-                <Star className="h-4 w-4 text-amber-500" /> Toque na estrela de um modelo para guardá-lo aqui.
+                <Star className="h-4 w-4 text-amber-500" /> Toque na estrela de um modelo para guardá‑lo aqui.
               </p>
             ) : (
-              <div className="scrollbar-none -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
+              <HScroll fade="app" wrapperClassName="-mx-4" className="gap-3 px-4 pb-1">
                 {favList.map((f) => (
                   <div key={f.id} className="w-28 shrink-0">
                     <TemplateCard id={f.id} name={f.name} period={period} onOpen={() => setPreview(f)} />
                   </div>
                 ))}
-              </div>
+              </HScroll>
             )}
           </div>
         </section>
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <Shortcut icon={<CalendarCog className="h-5 w-5" />} label="Configurar horários" onClick={() => navigate('/agenda/horarios')} />
+        <Shortcut icon={<CalendarCog className="h-5 w-5" />} label="Meus horários" onClick={() => navigate('/agenda/horarios')} />
         <Shortcut icon={<Palette className="h-5 w-5" />} label="Identidade visual" onClick={() => navigate('/identidade')} />
         {installEvent && (
           <Shortcut
             icon={<Download className="h-5 w-5" />}
-            label="Instalar aplicativo"
+            label="Instalar app"
             onClick={async () => {
               await installEvent.prompt();
               await installEvent.userChoice;
@@ -386,7 +387,7 @@ function Stat({ value, label, tone }: { value: number; label: string; tone: 'gre
 
 function Shortcut({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="card focus-ring flex items-center gap-3 p-3.5 text-left active:bg-gray-50">
+    <button type="button" onClick={onClick} className="card focus-ring flex flex-col items-start gap-2.5 p-3.5 text-left active:bg-gray-50">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">{icon}</span>
       <span className="min-w-0 text-sm leading-tight font-semibold">{label}</span>
     </button>

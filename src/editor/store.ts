@@ -24,6 +24,12 @@ interface EditorStore {
   pan: { x: number; y: number };
   editingTextId: string | null;
   dirty: boolean;
+  /** Um elemento está sendo arrastado: o layout da tela não muda até soltar. */
+  dragging: boolean;
+  /** Painel de opções recolhido (barra fina) para deixar a arte grande. */
+  panelCollapsed: boolean;
+  /** O arrasto começou com o painel fechado (ao soltar, o painel abre recolhido). */
+  dragFromClosed: boolean;
   load: (p: Project) => void;
   reset: () => void;
   update: (fn: (p: Project) => Project, coalesceKey?: string) => void;
@@ -35,6 +41,8 @@ interface EditorStore {
   setTab: (tab: string | null) => void;
   setView: (zoom: number, pan: { x: number; y: number }) => void;
   setPage: (i: number) => void;
+  setDragging: (dragging: boolean) => void;
+  setPanelCollapsed: (collapsed: boolean) => void;
   editText: (id: string | null) => void;
   markSaved: () => void;
   addElement: (el: StoryElement, select?: boolean) => void;
@@ -59,6 +67,9 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   pan: { x: 0, y: 0 },
   editingTextId: null,
   dirty: false,
+  dragging: false,
+  panelCollapsed: false,
+  dragFromClosed: false,
 
   load: (p) =>
     set({
@@ -74,9 +85,13 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       pan: { x: 0, y: 0 },
       editingTextId: null,
       dirty: false,
+      dragging: false,
+      panelCollapsed: false,
+      dragFromClosed: false,
     }),
 
-  reset: () => set({ project: null, past: [], future: [], selectedId: null, tool: null, editingTextId: null }),
+  reset: () =>
+    set({ project: null, past: [], future: [], selectedId: null, tool: null, editingTextId: null, dragging: false, panelCollapsed: false }),
 
   update: (fn, coalesceKey) => {
     const { project, past, coalesce } = get();
@@ -134,8 +149,31 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     });
   },
 
-  select: (id) => set({ selectedId: id, tab: null, tool: id ? null : get().tool }),
-  setTool: (tool) => set({ tool, selectedId: null, tab: null }),
+  select: (id) => {
+    const s = get();
+    if (id && id === s.selectedId) {
+      // Tocar de novo no elemento selecionado só reabre as opções (se estavam recolhidas).
+      if (s.panelCollapsed && !s.dragging) set({ panelCollapsed: false });
+      return;
+    }
+    const wasClosed = !s.selectedId && !s.tool;
+    set({
+      selectedId: id,
+      tab: null,
+      tool: id ? null : s.tool,
+      // painel que abre do zero (ou fecha) volta ao tamanho normal; trocar de elemento mantém a escolha
+      ...(id === null || wasClosed ? { panelCollapsed: false } : {}),
+    });
+  },
+  setTool: (tool) => set({ tool, selectedId: null, tab: null, panelCollapsed: false }),
+  setDragging: (dragging) => {
+    const s = get();
+    if (dragging === s.dragging) return;
+    if (dragging) set({ dragging: true, dragFromClosed: !s.selectedId && !s.tool });
+    // Arrastou sem ter aberto as opções antes: quer posicionar, não editar. Abre só a barra recolhida.
+    else set({ dragging: false, dragFromClosed: false, ...(s.dragFromClosed && s.selectedId ? { panelCollapsed: true } : {}) });
+  },
+  setPanelCollapsed: (panelCollapsed) => set({ panelCollapsed }),
   setTab: (tab) => set({ tab }),
   setView: (zoom, pan) => set({ zoom, pan }),
   setPage: (i) => set({ pageIndex: Math.max(0, i) }),

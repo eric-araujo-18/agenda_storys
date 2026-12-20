@@ -12,6 +12,7 @@ import { deepClone } from '../../lib/id';
 import { suggestThemes } from '../../lib/periods';
 import { todayKey } from '../../lib/dates';
 import { Button, Chip, ColorField, Segmented, Slider, cx } from '../../ui/controls';
+import { HScroll } from '../../ui/HScroll';
 
 const TABS = [
   { id: 'biblioteca', label: 'Biblioteca' },
@@ -124,7 +125,7 @@ export function BackgroundPanel({ bg }: { bg: Background }) {
       <div className="pt-3">
         {tab === 'biblioteca' && (
           <div>
-            <div className="scrollbar-none -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
+            <HScroll wrapLg wrapperClassName="-mx-4 mb-3" className="gap-2 px-4">
               <Chip active={category === 'Sugeridos'} onClick={() => setCategory('Sugeridos')}>
                 <Sparkles className="-mt-0.5 mr-1 inline h-3.5 w-3.5" />
                 Da época
@@ -134,7 +135,7 @@ export function BackgroundPanel({ bg }: { bg: Background }) {
                   {c}
                 </Chip>
               ))}
-            </div>
+            </HScroll>
             <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-5">
               <button
                 type="button"
@@ -201,13 +202,13 @@ export function BackgroundPanel({ bg }: { bg: Background }) {
             )}
             {bg.kind === 'pattern' && (
               <>
-                <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4">
+                <HScroll wrapLg wrapperClassName="-mx-4" className="gap-2 px-4">
                   {PATTERNS.map((pt) => (
                     <Chip key={pt.id} active={bg.patternId === pt.id} onClick={() => set({ patternId: pt.id, palette: fitPalette(bg.palette, pt.colors.length) })}>
                       {pt.name}
                     </Chip>
                   ))}
-                </div>
+                </HScroll>
                 {getPattern(bg.patternId).colors.map((label, i) => (
                   <ColorField
                     key={`${bg.patternId}-${i}`}

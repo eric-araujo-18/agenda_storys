@@ -119,6 +119,34 @@ export async function mouseDrag(page: Page, from: Pt, to: Pt, steps = 10) {
   await page.mouse.up();
 }
 
+/**
+ * Pressiona, arrasta até o destino e, com o dedo/botão ainda pressionado, executa `during`
+ * (para medir a tela no meio do gesto). Depois solta.
+ */
+export async function dragAndCheck<T>(page: Page, from: Pt, to: Pt, during: () => Promise<T>, steps = 10): Promise<T> {
+  const at = (i: number) => ({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps });
+  if (isMobile(page)) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...at(0), id: 0 }] });
+    for (let i = 1; i <= steps; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...at(i), id: 0 }] });
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(200);
+    const r = await during();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    return r;
+  }
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 1; i <= steps; i++) await page.mouse.move(at(i).x, at(i).y);
+  await page.waitForTimeout(200);
+  const r = await during();
+  await page.mouse.up();
+  return r;
+}
+
 /** Toque (celular) ou clique (desktop) em um ponto da arte. */
 export async function tapStory(page: Page, x: number, y: number) {
   const p = await storyToScreen(page, x, y);

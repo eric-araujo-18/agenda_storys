@@ -333,18 +333,28 @@ const geometric: Painter = (ctx, W, H, p, rand) => {
 const frame: Painter = (ctx, W, H, p) => {
   ctx.fillStyle = p[0];
   ctx.fillRect(0, 0, W, H);
+  // Moldura dupla com losangos nos cantos. (Quadrados cheios nos cantos pareciam
+  // as alças de seleção do editor, como se a arte tivesse saído "selecionada".)
   ctx.strokeStyle = p[1];
   ctx.lineWidth = 3;
   ctx.strokeRect(44, 44, W - 88, H - 88);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(60, 60, W - 120, H - 120);
   ctx.fillStyle = p[2];
-  const s = 22;
+  const s = 14;
   for (const [x, y] of [
     [44, 44],
     [W - 44, 44],
     [44, H - 44],
     [W - 44, H - 44],
   ]) {
-    ctx.fillRect(x - s / 2, y - s / 2, s, s);
+    ctx.beginPath();
+    ctx.moveTo(x, y - s);
+    ctx.lineTo(x + s, y);
+    ctx.lineTo(x, y + s);
+    ctx.lineTo(x - s, y);
+    ctx.closePath();
+    ctx.fill();
   }
 };
 

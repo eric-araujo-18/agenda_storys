@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -19,11 +19,18 @@ import { useEditorContext } from './context';
 import { elementSize } from '../engine/checks';
 import { type StoryElement, SAFE_SIDE, STORY_H, STORY_W } from '../engine/types';
 import { Slider, cx } from '../ui/controls';
+import { HScroll } from '../ui/HScroll';
 import { useBrand } from '../store/brand';
 
 export function Tabs({ tabs, value, onChange }: { tabs: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  // A aba ativa nunca fica cortada na borda (ex.: painel reaberto direto em "Posição").
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [value]);
   return (
-    <div role="tablist" className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto border-b border-black/5 px-3">
+    <div ref={box}>
+    <HScroll role="tablist" wrapperClassName="-mx-4 border-b border-black/5" className="gap-1 px-3">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -40,6 +47,7 @@ export function Tabs({ tabs, value, onChange }: { tabs: Array<{ id: string; labe
           {t.id === value && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-600" />}
         </button>
       ))}
+    </HScroll>
     </div>
   );
 }
@@ -73,7 +81,7 @@ export function ToolButton({
       disabled={disabled}
       aria-pressed={active}
       className={cx(
-        'focus-ring flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl px-1.5 text-[11px] font-semibold transition disabled:opacity-35',
+        'focus-ring flex min-h-16 flex-col items-center justify-start gap-1 rounded-2xl px-1.5 pt-3 pb-2 text-center text-[11px] font-semibold transition disabled:opacity-35',
         active ? 'bg-brand-100 text-brand-800' : danger ? 'bg-red-50 text-red-700' : 'bg-gray-50 text-gray-700 active:bg-gray-100',
       )}
     >
@@ -127,8 +135,8 @@ export function ArrangeTab({ el }: { el: StoryElement }) {
       <div>
         <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Alinhar na arte</p>
         <div className="grid grid-cols-4 gap-2">
-          <ToolButton icon={<AlignCenterVertical className="h-5 w-5" />} label="Centro horiz." disabled={el.locked} onClick={() => set({ x: STORY_W / 2 })} />
-          <ToolButton icon={<AlignCenterHorizontal className="h-5 w-5" />} label="Centro vert." disabled={el.locked} onClick={() => set({ y: STORY_H / 2 })} />
+          <ToolButton icon={<AlignCenterVertical className="h-5 w-5" />} label="Centralizar" disabled={el.locked} onClick={() => set({ x: STORY_W / 2 })} />
+          <ToolButton icon={<AlignCenterHorizontal className="h-5 w-5" />} label="Meio vertical" disabled={el.locked} onClick={() => set({ y: STORY_H / 2 })} />
           <ToolButton icon={<span className="text-base font-black">⇤</span>} label="Esquerda" disabled={el.locked} onClick={() => set({ x: SAFE_SIDE + halfW })} />
           <ToolButton icon={<span className="text-base font-black">⇥</span>} label="Direita" disabled={el.locked} onClick={() => set({ x: STORY_W - SAFE_SIDE - halfW })} />
         </div>

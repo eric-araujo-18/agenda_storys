@@ -4,6 +4,7 @@ import {
   FIXTURES,
   createStory,
   currentProject,
+  dragAndCheck,
   isMobile,
   mouseDrag,
   openTool,
@@ -100,6 +101,102 @@ test.describe('Editor', () => {
       await mouseDrag(page, { x: top.x, y: top.y - 4 - 26 }, { x: center.x + 220, y: center.y });
       await waitSaved(page, (pr) => pr.design.elements.find((e) => e.id === shape.id)!, (e) => near(e.rotation, 90, 3), 'girar');
     }
+  });
+
+  test('mover texto: a tela de edição não abre e a arte não muda de tamanho durante o arrasto', async ({ page }) => {
+    await createStory(page, 'Clássico');
+    const title = (await currentProject(page)).design.elements.find((e) => e.role === 'title')!;
+    const canvas = page.getByTestId('editor-canvas');
+    const editSheet = page.getByRole('dialog', { name: 'Editar texto' });
+    const height = async () => (await canvas.boundingBox())!.height;
+    const titleAt = (pr: Awaited<ReturnType<typeof currentProject>>) => pr.design.elements.find((e) => e.id === title.id)!;
+
+    // 1) arrasta o título (para cima, num espaço livre) sem selecioná-lo antes
+    const h0 = await height();
+    const mid = await dragAndCheck(
+      page,
+      await storyToScreen(page, title.x, title.y),
+      await storyToScreen(page, title.x, title.y - 120),
+      async () => ({ h: await height(), sheet: await editSheet.isVisible() }),
+    );
+    expect(mid.h, 'a arte não pode mudar de tamanho no meio do arrasto').toBe(h0);
+    expect(mid.sheet).toBe(false);
+    await waitSaved(page, titleAt, (e) => near(e.y, title.y - 120, 12), 'texto movido');
+    await expect(editSheet).toBeHidden();
+    if (isMobile(page)) {
+      // ao soltar, as opções aparecem recolhidas: a arte continua do mesmo tamanho
+      await expect(page.getByRole('button', { name: 'Mostrar opções' })).toBeVisible();
+      expect(await height()).toBe(h0);
+    }
+
+    // 2) tocar de novo no texto selecionado mostra as opções, mas não abre a tela de edição
+    await tapStory(page, title.x, title.y - 120);
+    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
+    await expect(editSheet).toBeHidden();
+
+    // 3) com o painel aberto, arrastar não muda o tamanho da arte nem abre a edição
+    const h1 = await height();
+    const mid2 = await dragAndCheck(
+      page,
+      await storyToScreen(page, title.x, title.y - 120),
+      await storyToScreen(page, title.x, title.y - 40),
+      async () => ({ h: await height(), sheet: await editSheet.isVisible() }),
+    );
+    expect(mid2.h).toBe(h1);
+    expect(mid2.sheet).toBe(false);
+    await waitSaved(page, titleAt, (e) => near(e.y, title.y - 40, 12), 'texto movido de novo');
+    await expect(editSheet).toBeHidden();
+    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
+
+    // 3b) no celular, arrastar pela ponta do texto move (as alças ficam fora do texto, não redimensiona)
+    if (isMobile(page)) {
+      const leftTip = title.x - title.width / 2 + 40;
+      await dragAndCheck(
+        page,
+        await storyToScreen(page, leftTip, title.y - 40),
+        await storyToScreen(page, leftTip, title.y - 100),
+        async () => null,
+      );
+      await waitSaved(page, titleAt, (e) => near(e.y, title.y - 100, 12), 'arrastado pela ponta');
+      const after = titleAt(await currentProject(page));
+      expect(after.width, 'arrastar pela ponta não pode redimensionar').toBe(title.width);
+      expect((after as { fontSize: number }).fontSize).toBe((title as { fontSize: number }).fontSize);
+      await dragAndCheck(page, await storyToScreen(page, title.x, title.y - 100), await storyToScreen(page, title.x, title.y - 40), async () => null);
+      await waitSaved(page, titleAt, (e) => near(e.y, title.y - 40, 12), 'volta para o lugar');
+    }
+
+    // 4) para escrever em tela cheia: dois toques (duplo clique no PC) no texto selecionado
+    const c = await storyToScreen(page, title.x, title.y - 40);
+    if (isMobile(page)) {
+      await page.touchscreen.tap(c.x, c.y);
+      await page.touchscreen.tap(c.x, c.y);
+    } else {
+      await page.mouse.dblclick(c.x, c.y);
+    }
+    await expect(editSheet).toBeVisible();
+  });
+
+  test('painel recolhido deixa a arte grande e mantém as ações do elemento', async ({ page }) => {
+    test.skip(!isMobile(page), 'painel recolhível só existe no celular');
+    await createStory(page, 'Clássico');
+    const title = (await currentProject(page)).design.elements.find((e) => e.role === 'title')!;
+    const canvas = page.getByTestId('editor-canvas');
+    await tapStory(page, title.x, title.y);
+    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
+    const small = (await canvas.boundingBox())!.height;
+
+    await page.getByRole('button', { name: 'Recolher painel' }).click();
+    await expect(page.getByRole('button', { name: 'Mostrar opções' })).toBeVisible();
+    expect((await canvas.boundingBox())!.height).toBeGreaterThan(small + 150);
+
+    // "Escrever" abre a edição em tela cheia
+    await page.getByRole('button', { name: 'Editar texto' }).click();
+    await expect(page.getByRole('dialog', { name: 'Editar texto' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'Editar texto' }).getByRole('button', { name: 'Concluído' }).click();
+
+    // "Opções" volta ao painel completo
+    await page.getByRole('button', { name: 'Mostrar opções' }).click();
+    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
   });
 
   test('fundo com foto da galeria e ajustes', async ({ page }) => {

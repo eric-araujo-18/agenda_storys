@@ -1,6 +1,7 @@
 import { type ButtonHTMLAttributes, type ReactNode, forwardRef, useEffect, useId, useState } from 'react';
 import { Check } from 'lucide-react';
 import { twMerge } from 'tailwind-merge';
+import { HScroll } from './HScroll';
 
 export function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(' ');
@@ -325,7 +326,7 @@ export function ColorField({
           </label>
         </div>
       </div>
-      <div className="scrollbar-none -mx-1 flex gap-1.5 overflow-x-auto px-1 py-1">
+      <HScroll wrapLg wrapperClassName="-mx-1" className="gap-1.5 px-1 py-1">
         {list.map((c) => (
           <button
             key={c}
@@ -343,7 +344,7 @@ export function ColorField({
             )}
           </button>
         ))}
-      </div>
+      </HScroll>
     </div>
   );
 }
