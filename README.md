@@ -8,6 +8,15 @@ Aplicativo web (PWA, instalável no celular) para gerenciar horários de atendim
 - **Exportação**: PNG ou JPG em 1080 × 1920, gerada pelo mesmo motor da visualização. Compartilhamento nativo do arquivo (Instagram, WhatsApp…) com download como alternativa; ZIP quando há vários Stories.
 - **Dados**: tudo fica no aparelho (IndexedDB) e funciona sem internet. Em Configurações há backup/restauração em arquivo para levar os dados a outro aparelho.
 
+## Usar no celular
+
+App publicado: **https://eric-araujo-18.github.io/agenda_storys/**
+
+- **Android (Chrome):** abra o endereço → menu ⋮ → **Instalar app** (ou **Adicionar à tela inicial**).
+- **iPhone (Safari):** abra o endereço → **Compartilhar** → **Adicionar à Tela de Início**.
+
+Cada envio para a `main` publica uma nova versão automaticamente (`.github/workflows/deploy.yml`); o app instalado se atualiza sozinho.
+
 ## Rodar
 
 ```bash
