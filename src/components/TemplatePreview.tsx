@@ -120,7 +120,7 @@ export function TemplatePreviewSheet({
       onClose={onClose}
       title={template?.name}
       footer={
-        <div className="flex gap-2">
+        <div className="flex gap-2 h-18">
           {template && <FavoriteButton id={template.id} className="h-12 w-12 shrink-0 rounded-xl" />}
           <Button
             variant="primary"

@@ -96,7 +96,7 @@ export function ConfirmDialog({
       onClose={onClose}
       title={title}
       footer={
-        <div className="flex gap-2">
+        <div className="flex gap-2 h-18">
           <Button block onClick={onClose}>
             Cancelar
           </Button>
