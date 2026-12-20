@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Star, Trash2 } from 'lucide-react';
 import { todayKey } from '../lib/dates';
 import { STYLE_LABELS, THEME_LABELS, type StyleId, type ThemeId, defaultStoryPeriod, suggestThemes } from '../lib/periods';
-import { DEFAULT_DISPLAY } from '../engine/types';
+import { type Background, DEFAULT_DISPLAY } from '../engine/types';
 import { useSettings } from '../store/settings';
 import { toast } from '../store/ui';
 import { TEMPLATES, TEMPLATE_CATEGORIES, type TemplateCategory, findTemplate } from '../templates/builtin';
@@ -23,6 +23,7 @@ export function TemplatesPage() {
   const [filter, setFilter] = useState<Filter>({ kind: 'all' });
   const [preview, setPreview] = useState<{ id: string; name: string } | null>(null);
   const [toDelete, setToDelete] = useState<string | null>(null);
+  const [cover, setCover] = useState<Background | null>(null);
   const period = useMemo(() => defaultStoryPeriod(todayKey()), []);
   const suggestions = useMemo(() => suggestThemes(todayKey()), []);
 
@@ -93,7 +94,7 @@ export function TemplatesPage() {
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
             {userList.map((u) => (
               <div key={u.id} className="relative">
-                <TemplateCard id={u.id} name={u.name} period={period} onOpen={() => setPreview({ id: u.id, name: u.name })} />
+                <TemplateCard id={u.id} name={u.name} period={period} cover={cover} onOpen={() => setPreview({ id: u.id, name: u.name })} />
                 <button
                   type="button"
                   aria-label={`Excluir modelo ${u.name}`}
@@ -122,6 +123,7 @@ export function TemplatesPage() {
               id={t.id}
               name={t.name}
               period={period}
+              cover={cover}
               badge={t.themes.some((th) => suggestions.some((s) => s.theme === th)) ? 'Época' : undefined}
               onOpen={() => setPreview({ id: t.id, name: t.name })}
             />
@@ -132,12 +134,16 @@ export function TemplatesPage() {
       <TemplatePreviewSheet
         template={preview}
         period={period}
+        cover={cover}
+        onCoverChange={setCover}
+        siblings={[...(showUser ? userList : []).map((u) => ({ id: u.id, name: u.name })), ...list.map((t) => ({ id: t.id, name: t.name }))]}
+        onNavigate={setPreview}
         onClose={() => setPreview(null)}
         onUse={async (id) => {
           const tpl = findTemplate(id);
           const ut = userTemplates.find((u) => u.id === id);
           try {
-            const p = await createStory(tpl ? { template: tpl } : { user: ut! }, period, DEFAULT_DISPLAY);
+            const p = await createStory(tpl ? { template: tpl } : { user: ut! }, period, DEFAULT_DISPLAY, { cover });
             navigate(`/editor/${p.id}`);
           } catch {
             toast('Não foi possível criar o Story.', 'error');

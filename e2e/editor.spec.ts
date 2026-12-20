@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 import path from 'node:path';
 import {
   FIXTURES,
+  assetExists,
   createStory,
   currentProject,
   dragAndCheck,
@@ -206,9 +207,72 @@ test.describe('Editor', () => {
     await page.getByRole('button', { name: 'Foto da galeria' }).click();
     await (await chooser).setFiles(path.join(FIXTURES, 'foto.jpg'));
     await waitSaved(page, (pr) => pr.design.background, (b) => b.kind === 'image' && !!b.imageAssetId, 'fundo com foto');
+    // sobre a foto, o título escuro vira claro com sombra (e dá para desfazer)
+    await expect(page.getByText('Cores ajustadas para ler bem sobre a foto')).toBeVisible();
+    await waitSaved(
+      page,
+      (pr) => pr.design.elements.find((e) => e.role === 'title') as unknown as { fill: string; shadow: { enabled: boolean } },
+      (t) => t.fill.toLowerCase() === '#ffffff' && t.shadow.enabled,
+      'título legível sobre a foto',
+    );
     await page.getByRole('tab', { name: 'Ajustes' }).click();
     await setRange(page, 'Desfoque', 6);
     await waitSaved(page, (pr) => (pr.design.background as unknown as { filters: { blur: number } }).filters.blur, (b) => b === 6, 'desfoque');
+  });
+
+  test('criar Story com foto de fundo própria (vale para qualquer modelo)', async ({ page }) => {
+    await page.goto('./#/criar');
+    await page.getByLabel('Escolher foto de fundo').first().setInputFiles(path.join(FIXTURES, 'foto.jpg'));
+    await expect(page.getByRole('img', { name: 'Foto de fundo escolhida' }).first()).toBeVisible();
+    // a limpeza automática de imagens (alguns segundos após abrir o app) não pode apagar a foto ainda não usada
+    await page.waitForTimeout(4500);
+    await page.getByRole('button', { name: 'Todos', exact: true }).click();
+    await page.getByRole('button', { name: 'Visualizar modelo Clássico', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Clássico' });
+    await expect(sheet.getByText('Sua foto está no fundo')).toBeVisible();
+    // passar para o próximo modelo sem fechar a prévia
+    await sheet.getByRole('button', { name: /^Próximo modelo/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Clássico' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^Modelo anterior: Clássico/ }).click();
+    await page.getByRole('dialog', { name: 'Clássico' }).getByRole('button', { name: /^(Usar este modelo|Criar \d+ Stories)$/ }).click();
+    await page.waitForURL(/#\/editor\//);
+    const p = await currentProject(page);
+    expect(p.design.background.kind).toBe('image');
+    expect(p.design.background.imageAssetId).toBeTruthy();
+    expect(await assetExists(page, p.design.background.imageAssetId!)).toBe(true);
+    const cal = p.design.elements.find((e) => e.type === 'calendar')!;
+    expect(cal.style?.dayCard.enabled).toBe(true);
+    // o título escuro do modelo ficou claro para aparecer sobre a foto
+    const title = p.design.elements.find((e) => e.role === 'title')!;
+    expect(title.fill?.toLowerCase()).toBe('#ffffff');
+  });
+
+  test('fontes: cada opção mostra o nome na própria fonte (texto e agenda)', async ({ page }) => {
+    await createStory(page, 'Clássico');
+    const p = await currentProject(page);
+    const title = p.design.elements.find((e) => e.role === 'title')!;
+    const cal = p.design.elements.find((e) => e.type === 'calendar')!;
+
+    await tapStory(page, title.x, title.y);
+    await page.getByRole('tab', { name: 'Fonte' }).click();
+    const playfair = page.getByRole('radio', { name: 'Playfair Display' });
+    await expect(playfair).toBeVisible();
+    expect(await playfair.evaluate((el) => getComputedStyle(el).fontFamily)).toContain('Playfair Display');
+    await playfair.click();
+    await expect(playfair).toHaveAttribute('aria-checked', 'true');
+    await waitSaved(page, (pr) => pr.design.elements.find((e) => e.id === title.id)?.fontFamily, (f) => f === 'Playfair Display', 'fonte do título');
+
+    // agenda: uma escolha muda dias e horários juntos
+    await tapStory(page, cal.x, cal.y);
+    await page.getByRole('tab', { name: 'Fonte' }).click();
+    await expect(page.getByRole('switch', { name: 'Mesma fonte nos dias e nos horários' })).toBeChecked();
+    await page.getByRole('radio', { name: 'Poppins' }).click();
+    await waitSaved(
+      page,
+      (pr) => (pr.design.elements.find((e) => e.id === cal.id) as unknown as { style: { fontFamily: string; headerFontFamily: string } }).style,
+      (st) => st.fontFamily === 'Poppins' && st.headerFontFamily === 'Poppins',
+      'fonte da agenda',
+    );
   });
 
   test('opções de data, ano e período são independentes e nunca obrigatórias', async ({ page }) => {

@@ -2,14 +2,15 @@ import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Maximize2 } from 'luc
 import { useEditor } from '../store';
 import { ArrangeTab, Tabs, useBrandColors, useTab } from '../common';
 import { useEditorContext } from '../context';
-import { FONTS, fontInfo } from '../../engine/fonts';
+import { fontInfo } from '../../engine/fonts';
+import { FontPicker } from '../../components/FontPicker';
 import { measureTextElement } from '../../engine/measure';
 import { renderedText } from '../../engine/model';
 import type { TextElement } from '../../engine/types';
 import { suggestTitles } from '../../lib/periods';
 import { countStatuses } from '../../lib/schedule';
 import { BRAND_TOKENS } from '../../lib/brand';
-import { Button, ColorField, Segmented, Slider, Toggle, cx } from '../../ui/controls';
+import { Button, ColorField, Segmented, Slider, Toggle } from '../../ui/controls';
 import { HScroll } from '../../ui/HScroll';
 
 const TABS = [
@@ -108,23 +109,12 @@ export function TextPanel({ el }: { el: TextElement }) {
 
         {tab === 'fonte' && (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              {FONTS.map((f) => (
-                <button
-                  key={f.family}
-                  type="button"
-                  onClick={() => set({ fontFamily: f.family })}
-                  aria-pressed={el.fontFamily === f.family}
-                  className={cx(
-                    'h-12 truncate rounded-xl px-3 text-left text-[17px] ring-1 transition',
-                    el.fontFamily === f.family ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-black/10',
-                  )}
-                  style={{ fontFamily: `"${f.family}"` }}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <FontPicker
+              label="Fonte"
+              value={el.fontFamily}
+              sample={(shown ?? el.text).split('\n')[0].slice(0, 40) || undefined}
+              onChange={(fontFamily) => set({ fontFamily })}
+            />
             <Slider
               label="Tamanho"
               min={14}

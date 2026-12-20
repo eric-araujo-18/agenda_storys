@@ -5,7 +5,7 @@
 import { type RGB, blend, contrastRatio, parseColor, readableOn, toHex } from '../lib/color';
 import type { Brand } from '../lib/brand';
 import { sampleRegion } from './backgrounds/render';
-import type { CalendarLayout } from './calendarLayout';
+import { type CalendarLayout, MIN_FONT } from './calendarLayout';
 import { measureTextElement } from './measure';
 import { type PageModel, type StoryModel, isRendered, renderedText, textContextFor } from './model';
 import {
@@ -33,7 +33,8 @@ export type FixAction =
   | { type: 'separate'; moveId: string; fromId: string }
   | { type: 'color'; id: string; color: string }
   | { type: 'calendar-color'; id: string; color: string }
-  | { type: 'fit-text'; id: string };
+  | { type: 'fit-text'; id: string }
+  | { type: 'grow-calendar'; id: string };
 
 export interface Issue {
   id: string;
@@ -214,16 +215,23 @@ export function checkStory({ project, model, page, brand, layouts, backgroundCan
       const cal = el as CalendarElement;
       const layout = layouts.get(el.id);
       if (layout && !layout.fits) {
-        const canSplit = model.suggestedPages > 1 && project.pagination.mode === 'single';
+        const canSplit = model.suggestedPages > 1 && project.pagination.mode !== 'auto';
+        const how = canSplit
+          ? `Sugestão: dividir em ${model.suggestedPages} Stories, aumentar a caixa da agenda ou exibir menos dias.`
+          : 'Aumente a caixa da agenda, exiba menos dias ou mostre só os horários disponíveis.';
         issues.push({
           id: `calendar-${el.id}`,
           severity: 'error',
-          title: 'Os horários não cabem legíveis',
-          detail: canSplit
-            ? `Sugestão: dividir em ${model.suggestedPages} Stories, aumentar a caixa da agenda ou exibir menos dias.`
-            : 'Aumente a caixa da agenda, use o layout compacto ou exiba menos dias.',
+          title: layout.squeezed ? 'Horários pequenos demais para ler' : 'A caixa da agenda está estreita demais',
+          detail: layout.squeezed
+            ? `Para caber todos, o texto dos horários ficou com ${layout.fontSize}px (legível a partir de ${MIN_FONT}px). ${how}`
+            : 'Aumente a largura da caixa da agenda para os horários aparecerem.',
           elementIds: [el.id],
-          fix: canSplit ? { label: `Dividir em ${model.suggestedPages} Stories`, action: { type: 'split' } } : undefined,
+          fix: canSplit
+            ? { label: `Dividir em ${model.suggestedPages} Stories`, action: { type: 'split' } }
+            : canGrowCalendar(project, cal, page, brand)
+              ? { label: 'Usar o espaço livre', action: { type: 'grow-calendar', id: el.id } }
+              : undefined,
         });
       }
       if (layout && layout.dayCount === 0) {
@@ -271,6 +279,42 @@ export function checkStory({ project, model, page, brand, layouts, backgroundCan
 
   const order = { error: 0, warning: 1, info: 2 };
   return issues.sort((a, b) => order[a.severity] - order[b.severity]);
+}
+
+/**
+ * Espaço livre (vertical) em volta da agenda: do fim do elemento de cima ao
+ * começo do elemento de baixo, sem invadir as áreas cobertas pelo Instagram.
+ */
+export function calendarFreeSpace(
+  project: Project,
+  cal: CalendarElement,
+  page: PageModel,
+  brand: Brand,
+): { top: number; bottom: number; left: number; right: number } {
+  const ctx = textContextFor(project, page, brand);
+  const gap = 24;
+  let top = SAFE_TOP - 40;
+  let bottom = STORY_H - SAFE_BOTTOM + 40;
+  const left = Math.min(60, cal.x - cal.width / 2);
+  const right = Math.max(STORY_W - 60, cal.x + cal.width / 2);
+  for (const el of project.design.elements) {
+    if (el.id === cal.id || el.type === 'shape' || el.role === 'watermark' || el.role === 'decor' || !isRendered(el, ctx)) continue;
+    const b = elementBox(el, project, page, brand);
+    if (b.x + b.width < left || b.x > right) continue; // não está na mesma faixa
+    const mid = b.y + b.height / 2;
+    if (mid <= cal.y) top = Math.max(top, b.y + b.height + gap);
+    else bottom = Math.min(bottom, b.y - gap);
+  }
+  return { top, bottom, left, right };
+}
+
+/** A agenda pode crescer pelo menos um pouco no espaço livre em volta. */
+export function canGrowCalendar(project: Project, cal: CalendarElement, page: PageModel, brand: Brand): boolean {
+  if (cal.rotation) return false;
+  const free = calendarFreeSpace(project, cal, page, brand);
+  const growH = Math.max(free.bottom, cal.y + cal.height / 2) - Math.min(free.top, cal.y - cal.height / 2) - cal.height;
+  const growW = Math.max(free.right, cal.x + cal.width / 2) - Math.min(free.left, cal.x - cal.width / 2) - cal.width;
+  return growH >= 40 || growW >= 40;
 }
 
 /** Aplica uma correção automática e devolve o novo design. */
@@ -332,6 +376,40 @@ export function applyFix(project: Project, action: FixAction, page: PageModel, b
       if (el) {
         const text = renderedText(el, textContextFor(project, page, brand)) ?? '';
         el.fitHeight = Math.round(measureTextElement({ ...el, fitHeight: undefined }, text).height);
+      }
+      return done(els);
+    }
+    case 'grow-calendar': {
+      const el = find(action.id) as CalendarElement | undefined;
+      if (!el || el.rotation) return project;
+      const free = calendarFreeSpace(project, el, page, brand);
+      const old = { top: el.y - el.height / 2, bottom: el.y + el.height / 2, left: el.x - el.width / 2, right: el.x + el.width / 2 };
+      const top = Math.min(free.top, old.top);
+      const bottom = Math.max(free.bottom, old.bottom);
+      const left = Math.min(free.left, old.left);
+      const right = Math.max(free.right, old.right);
+      if (bottom - top < 120) return project;
+      el.y = (top + bottom) / 2;
+      el.height = Math.round(bottom - top);
+      el.x = (left + right) / 2;
+      el.width = Math.round(right - left);
+      // Cartões e molduras atrás da agenda acompanham o novo tamanho.
+      for (const sh of els) {
+        if (sh.type !== 'shape' || sh.shape === 'line' || sh.rotation) continue;
+        const sb = { top: sh.y - sh.height / 2, bottom: sh.y + sh.height / 2, left: sh.x - sh.width / 2, right: sh.x + sh.width / 2 };
+        const tol = 60;
+        if (sb.top <= old.top + 2 && sb.top >= old.top - tol && sb.bottom >= old.bottom - 2 && sb.bottom <= old.bottom + tol) {
+          const nt = top - (old.top - sb.top);
+          const nb = bottom + (sb.bottom - old.bottom);
+          sh.y = (nt + nb) / 2;
+          sh.height = Math.round(nb - nt);
+          if (sb.left <= old.left + 2 && sb.right >= old.right - 2) {
+            const nl = left - (old.left - sb.left);
+            const nr = right + (sb.right - old.right);
+            sh.x = (nl + nr) / 2;
+            sh.width = Math.round(nr - nl);
+          }
+        }
       }
       return done(els);
     }

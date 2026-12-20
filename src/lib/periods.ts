@@ -113,6 +113,62 @@ export const TITLE_PRESETS = [
   'VAGAS DA SEMANA',
 ];
 
+/** Título que combina com o período (ou null quando não há um título natural). */
+export function periodTitle(p: Period): string | null {
+  switch (p.mode) {
+    case 'week':
+      return 'AGENDA DA SEMANA';
+    case 'month':
+      return `AGENDA DE ${monthName(p.start).toLocaleUpperCase('pt-BR')}`;
+    case 'fortnight':
+      return 'PRÓXIMOS 15 DIAS';
+    case 'day':
+      return `HORÁRIOS DE ${weekdayName(p.start).split('-')[0].toLocaleUpperCase('pt-BR')}`;
+    default:
+      return null;
+  }
+}
+
+const AUTO_TITLES = [
+  /^AGENDA DA SEMANA$/,
+  /^AGENDA DE (JANEIRO|FEVEREIRO|MARÇO|ABRIL|MAIO|JUNHO|JULHO|AGOSTO|SETEMBRO|OUTUBRO|NOVEMBRO|DEZEMBRO)$/,
+  /^PRÓXIMOS 15 DIAS$/,
+  /^HORÁRIOS DE (SEGUNDA|TERÇA|QUARTA|QUINTA|SEXTA|SÁBADO|DOMINGO)$/,
+];
+const AUTO_SUBTITLES: Partial<Record<PeriodMode, string>> = {
+  week: 'Horários da semana',
+  month: 'Horários do mês',
+  fortnight: 'Horários da quinzena',
+  day: 'Horários do dia',
+};
+
+function keepCase(original: string, next: string): string {
+  if (original === original.toLocaleUpperCase('pt-BR')) return next.toLocaleUpperCase('pt-BR');
+  const lower = next.toLocaleLowerCase('pt-BR');
+  return lower.charAt(0).toLocaleUpperCase('pt-BR') + lower.slice(1);
+}
+
+/**
+ * Título/subtítulo automático para o novo período, quando o texto atual é um
+ * dos títulos automáticos ("AGENDA DA SEMANA" num Story do mês vira "AGENDA
+ * DE DEZEMBRO"). Textos escritos pelo usuário nunca mudam (devolve null).
+ */
+export function retitleForPeriod(text: string, p: Period, kind: 'title' | 'subtitle'): string | null {
+  const t = text.trim();
+  if (kind === 'title') {
+    if (!AUTO_TITLES.some((re) => re.test(t.toLocaleUpperCase('pt-BR')))) return null;
+    const next = periodTitle(p);
+    if (!next) return null;
+    const out = keepCase(t, next);
+    return out === t ? null : out;
+  }
+  if (!Object.values(AUTO_SUBTITLES).some((s) => s.toLocaleLowerCase('pt-BR') === t.toLocaleLowerCase('pt-BR'))) return null;
+  const next = AUTO_SUBTITLES[p.mode];
+  if (!next) return null;
+  const out = keepCase(t, next);
+  return out === t ? null : out;
+}
+
 export const CTA_PRESETS = [
   'Agende pelo WhatsApp!',
   'Chame no direct para agendar',
@@ -128,10 +184,8 @@ export function suggestTitles(p: Period, counts: StatusCounts): string[] {
   if (counts.total > 0 && counts.available === 0) out.push('AGENDA LOTADA!');
   else if (counts.total > 0 && (freeRatio <= 0.25 || counts.available <= 3)) out.push('ÚLTIMOS HORÁRIOS!');
   else if (freeRatio >= 0.9) out.push('AGENDA ABERTA!');
-  if (p.mode === 'week') out.push('AGENDA DA SEMANA');
-  if (p.mode === 'month') out.push(`AGENDA DE ${monthName(p.start).toUpperCase()}`);
-  if (p.mode === 'fortnight') out.push('PRÓXIMOS 15 DIAS');
-  if (p.mode === 'day') out.push(`HORÁRIOS DE ${weekdayName(p.start).split('-')[0].toUpperCase()}`);
+  const natural = periodTitle(p);
+  if (natural) out.push(natural);
   for (const t of TITLE_PRESETS) if (!out.includes(t)) out.push(t);
   return out.slice(0, 8);
 }

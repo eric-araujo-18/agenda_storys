@@ -3,9 +3,11 @@ import { emptyAgenda, makeDay, type AgendaData } from '../src/lib/schedule';
 import { makePeriod, shiftPeriod } from '../src/lib/periods';
 import { EMPTY_BRAND } from '../src/lib/brand';
 import { buildStoryModel, layoutForPage, renderedText, textContextFor, getCalendarElement } from '../src/engine/model';
-import { createProjectFromTemplate } from '../src/engine/project';
+import { adaptTextsToPeriod, createProjectFromTemplate } from '../src/engine/project';
 import { BLANK_TEMPLATE, TEMPLATES } from '../src/templates/builtin';
-import { layoutCalendar, MIN_FONT, chunkDays } from '../src/engine/calendarLayout';
+import { layoutCalendar, MIN_FONT, chunkDays, type Prim } from '../src/engine/calendarLayout';
+import { makeLegible, photoBackground } from '../src/engine/legibility';
+import { luminance, parseColor } from '../src/lib/color';
 import { DEFAULT_DISPLAY, type DisplayOptions, type Project, type TextElement } from '../src/engine/types';
 import { approxMeasure } from './helpers';
 
@@ -117,6 +119,7 @@ describe('divisão em vários Stories', () => {
 
   it('sugere dividir quando não cabe legível e preserva as preferências em todas as imagens', () => {
     const p = project({ showDate: true, showYear: false, showPeriod: true });
+    p.pagination = { mode: 'single', daysPerStory: 4 };
     const single = buildStoryModel(p, dense, approxMeasure);
     expect(single.singleFits).toBe(false);
     expect(single.suggestedPages).toBeGreaterThan(1);
@@ -185,5 +188,124 @@ describe('composição do calendário', () => {
     cal.style.closedDays = 'show';
     const shown = layoutCalendar(buildStoryModel(p, a, approxMeasure).pages[0].days, cal.style, cal.width, cal.height, approxMeasure);
     expect(shown.dayCount).toBe(7);
+  });
+});
+
+describe('nenhum horário fica escondido', () => {
+  const dense = emptyAgenda();
+  for (let d = 0; d < 7; d++) dense.weekly[d] = makeDay(true, [{ start: '07:00', end: '21:00' }], [], 30, 0);
+  const isTime = (pr: Prim) => pr.kind === 'text' && /^\d\d:\d\d/.test(pr.text);
+
+  it('um Story novo divide sozinho quando os horários não cabem legíveis em um', () => {
+    const p = project();
+    expect(p.pagination.mode).toBe('auto');
+    const m = buildStoryModel(p, dense, approxMeasure);
+    expect(m.pages.length).toBeGreaterThan(1);
+    const cal = getCalendarElement(p)!;
+    for (const page of m.pages) expect(layoutForPage(cal, page, approxMeasure).fits).toBe(true);
+  });
+
+  it('em um único Story, a agenda diminui até caber: todos os horários aparecem dentro da caixa', () => {
+    for (const tpl of [BLANK_TEMPLATE, ...TEMPLATES]) {
+      for (const period of [makePeriod('week', '2026-12-21'), makePeriod('fortnight', '2026-12-21'), makePeriod('month', '2027-01-01')]) {
+        const p = createProjectFromTemplate(tpl, { period, ctx: { logoAspect: null } });
+        p.pagination = { mode: 'single', daysPerStory: 4 };
+        const cal = getCalendarElement(p)!;
+        const page = buildStoryModel(p, dense, approxMeasure).pages[0];
+        const layout = layoutForPage(cal, page, approxMeasure);
+        const label = `${tpl.id} ${period.mode}`;
+        expect(layout.fits, label).toBe(false);
+        expect(layout.squeezed, label).toBe(true);
+        const expected = page.days
+          .filter((d) => !d.closed)
+          .reduce((n, d) => n + d.slots.filter((s) => !cal.style.onlyAvailable || s.status === 'available').length, 0);
+        expect(layout.prims.filter(isTime).length, label).toBe(expected);
+        for (const pr of layout.prims) {
+          if (pr.kind === 'text') {
+            expect(pr.y, label).toBeGreaterThanOrEqual(-1);
+            expect(pr.y + pr.size, label).toBeLessThanOrEqual(cal.height + 1);
+            expect(pr.x, label).toBeGreaterThanOrEqual(-1);
+            expect(pr.x, label).toBeLessThanOrEqual(cal.width);
+          }
+        }
+      }
+    }
+  });
+
+  it('a tabela com dias demais para as colunas não some: vira etiquetas', () => {
+    const tpl = TEMPLATES.find((t) => t.build({ logoAspect: null }).elements.some((e) => e.type === 'calendar' && e.style.layout === 'grid'))!;
+    const p = createProjectFromTemplate(tpl, { period: makePeriod('month', '2027-01-01'), ctx: { logoAspect: null } });
+    p.pagination = { mode: 'single', daysPerStory: 4 };
+    const cal = getCalendarElement(p)!;
+    const page = buildStoryModel(p, emptyAgenda(), approxMeasure).pages[0];
+    const layout = layoutForPage(cal, page, approxMeasure);
+    expect(layout.prims.filter(isTime).length).toBe(page.days.filter((d) => !d.closed).reduce((n, d) => n + d.slots.length, 0));
+  });
+});
+
+describe('título acompanha o período', () => {
+  const titleOf = (p: Project) => (p.design.elements.find((e) => e.type === 'text' && e.role === 'title') as TextElement).text;
+  const make = (period: ReturnType<typeof makePeriod>) =>
+    createProjectFromTemplate(TEMPLATES.find((t) => t.id === 'min-classico')!, { period, ctx: { logoAspect: null } });
+
+  it('“AGENDA DA SEMANA” vira o título do mês, do dia ou dos 15 dias', () => {
+    expect(titleOf(make(makePeriod('week', '2026-12-21')))).toBe('AGENDA DA SEMANA');
+    expect(titleOf(make(makePeriod('month', '2027-01-01')))).toBe('AGENDA DE JANEIRO');
+    expect(titleOf(make(makePeriod('fortnight', '2026-12-21')))).toBe('PRÓXIMOS 15 DIAS');
+    expect(titleOf(make(makePeriod('day', '2026-12-26')))).toBe('HORÁRIOS DE SÁBADO');
+  });
+
+  it('ao trocar o período, títulos automáticos acompanham e títulos digitados ficam', () => {
+    const p = make(makePeriod('month', '2027-01-01'));
+    expect(titleOf({ ...p, design: adaptTextsToPeriod(p.design, makePeriod('month', '2027-02-01')) })).toBe('AGENDA DE FEVEREIRO');
+    const typed = { ...p.design, elements: p.design.elements.map((e) => (e.type === 'text' && e.role === 'title' ? { ...e, text: 'Promoção de verão' } : e)) };
+    expect(titleOf({ ...p, design: adaptTextsToPeriod(typed, makePeriod('week', '2026-12-21')) })).toBe('Promoção de verão');
+    const lower = { ...p.design, elements: p.design.elements.map((e) => (e.type === 'text' && e.role === 'title' ? { ...e, text: 'Agenda da semana' } : e)) };
+    expect(titleOf({ ...p, design: adaptTextsToPeriod(lower, makePeriod('day', '2026-12-21')) })).toBe('Horários de segunda');
+  });
+});
+
+describe('foto de fundo', () => {
+  const light = (c: string) => luminance(parseColor(c)) > 0.4;
+  /** Canvas falso com uma cor só (o jsdom não desenha em canvas). */
+  const flat = (v: number) =>
+    ({
+      width: 108,
+      height: 192,
+      getContext: () => ({ getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4).fill(v) }) }),
+    }) as unknown as HTMLCanvasElement;
+
+  it('sobre uma foto escura, textos ficam claros com sombra e cada dia da agenda ganha um cartão', () => {
+    for (const tpl of [BLANK_TEMPLATE, ...TEMPLATES]) {
+      const d = tpl.build({ logoAspect: null });
+      const design = { ...d, background: photoBackground('ast_teste', d.background) };
+      const out = makeLegible(design, tpl.id.length % 2 ? flat(40) : undefined, { photo: true }).design;
+      const overShape = (el: (typeof out.elements)[number]) =>
+        out.elements.some(
+          (s, i) =>
+            i < out.elements.indexOf(el) &&
+            s.type === 'shape' &&
+            s.shape !== 'line' &&
+            Math.abs(s.x - el.x) <= s.width / 2 &&
+            Math.abs(s.y - el.y) <= s.height / 2 &&
+            s.opacity >= 0.6,
+        );
+      const cal = out.elements.find((e) => e.type === 'calendar')!;
+      // Cada dia ganha um cartão, a menos que a agenda já esteja sobre um cartão do próprio modelo.
+      expect(cal.type === 'calendar' && (cal.style.dayCard.enabled || overShape(cal)), tpl.id).toBe(true);
+      for (const el of out.elements) {
+        if (el.type !== 'text' || el.role === 'watermark') continue;
+        if (overShape(el)) continue;
+        expect(light(el.fill), `${tpl.id} ${el.name}`).toBe(true);
+        expect(el.shadow.enabled || el.stroke.enabled, `${tpl.id} ${el.name}`).toBe(true);
+      }
+    }
+  });
+
+  it('sobre uma foto clara, os textos ficam escuros', () => {
+    const d = TEMPLATES.find((t) => t.id === 'mod-neon')!.build({ logoAspect: null });
+    const out = makeLegible({ ...d, background: photoBackground('ast_teste', d.background) }, flat(235), { photo: true }).design;
+    const title = out.elements.find((e) => e.type === 'text' && e.role === 'title');
+    expect(title?.type === 'text' && !light(title.fill)).toBe(true);
   });
 });

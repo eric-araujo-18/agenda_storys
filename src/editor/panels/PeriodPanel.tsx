@@ -5,6 +5,7 @@ import { type PeriodMode, PERIOD_LABELS, describePeriod, makePeriod, shiftPeriod
 import { addDays, diffDays, formatDateLabel, formatDayMonth, formatPeriod, isDateKey, todayKey, weekdayName } from '../../lib/dates';
 import type { DisplayOptions, Pagination } from '../../engine/types';
 import { getCalendarElement } from '../../engine/model';
+import { adaptTextsToPeriod } from '../../engine/project';
 import { Field, IconButton, Segmented, Slider, Toggle, cx, inputClass } from '../../ui/controls';
 
 export function PeriodControls() {
@@ -13,7 +14,13 @@ export function PeriodControls() {
   const setPage = useEditor((s) => s.setPage);
   const p = project.period;
   const setPeriod = (period: typeof p) => {
-    update((pr) => ({ ...pr, period, excludedDates: pr.excludedDates.filter((d) => d >= period.start && d <= period.end) }));
+    update((pr) => ({
+      ...pr,
+      period,
+      excludedDates: pr.excludedDates.filter((d) => d >= period.start && d <= period.end),
+      // "AGENDA DA SEMANA" acompanha a troca para mês/dia/15 dias (títulos digitados não mudam)
+      design: adaptTextsToPeriod(pr.design, period),
+    }));
     setPage(0);
   };
   return (

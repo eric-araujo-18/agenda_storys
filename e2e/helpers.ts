@@ -17,6 +17,9 @@ export interface StoredElement {
   height: number;
   rotation: number;
   fontSize?: number;
+  fontFamily?: string;
+  fill?: string;
+  style?: { fontFamily: string; headerFontFamily: string; dayCard: { enabled: boolean } };
 }
 
 export interface StoredProject {
@@ -27,6 +30,24 @@ export interface StoredProject {
   pagination: { mode: string; daysPerStory: number };
   design: { background: { kind: string; imageAssetId: string | null }; elements: StoredElement[] };
   lastExportAt?: number;
+}
+
+/** A imagem existe no banco de imagens do aplicativo (IndexedDB)? */
+export async function assetExists(page: Page, id: string): Promise<boolean> {
+  return page.evaluate(
+    (key) =>
+      new Promise<boolean>((resolve, reject) => {
+        const req = indexedDB.open('agenda-story-assets');
+        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const tx = req.result.transaction('assets', 'readonly');
+          const get = tx.objectStore('assets').get(key);
+          get.onsuccess = () => resolve(get.result instanceof Blob);
+          get.onerror = () => reject(get.error);
+        };
+      }),
+    id,
+  );
 }
 
 /** Lê os projetos salvos direto do IndexedDB (o que sobrevive a um recarregamento). */
@@ -78,7 +99,7 @@ export async function createStory(page: Page, templateName = 'Clássico', opts: 
   if (opts.preset) await page.getByRole('button', { name: opts.preset, exact: true }).click();
   await page.getByRole('button', { name: 'Todos', exact: true }).click();
   await page.getByRole('button', { name: `Visualizar modelo ${templateName}`, exact: true }).click();
-  await page.getByRole('button', { name: 'Usar este modelo' }).click();
+  await page.getByRole('button', { name: /^(Usar este modelo|Criar \d+ Stories)$/ }).click();
   await page.waitForURL(/#\/editor\//);
   await expect(page.getByTestId('editor-canvas').locator('canvas').first()).toBeVisible();
   // tempo para fontes e fundo serem desenhados

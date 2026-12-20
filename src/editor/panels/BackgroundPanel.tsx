@@ -6,6 +6,8 @@ import { BACKGROUND_CATEGORIES, BACKGROUND_PRESETS, type BackgroundCategory } fr
 import { getPattern, PATTERNS } from '../../engine/backgrounds/patterns';
 import { renderBackground } from '../../engine/backgrounds/render';
 import type { Background } from '../../engine/types';
+import { makeLegible, PHOTO_OVERLAY } from '../../engine/legibility';
+import { backgroundSample } from '../../components/storyActions';
 import { getLoadedImage, importImageFile } from '../../store/assets';
 import { toast } from '../../store/ui';
 import { deepClone } from '../../lib/id';
@@ -95,11 +97,33 @@ export function BackgroundPanel({ bg }: { bg: Background }) {
       : BACKGROUND_PRESETS.filter((p) => p.category === category);
   const currentKey = JSON.stringify({ ...bg, filters: undefined, overlay: undefined, opacity: undefined });
 
+  /** Troca o fundo e, se algum texto ou horário ficar difícil de ler, ajusta as cores (com Desfazer). */
+  const applyBackground = (next: Background, message: string) => {
+    update((p) => ({ ...p, design: { ...p.design, background: next } }));
+    const project = useEditor.getState().project;
+    if (!project) return;
+    const { design, changed } = makeLegible(project.design, backgroundSample(next), { photo: next.kind === 'image' });
+    if (!changed) return;
+    update((p) => ({ ...p, design: { ...p.design, elements: design.elements } }));
+    toast(message, 'success', { label: 'Desfazer', run: () => useEditor.getState().undo() });
+  };
+
   const choosePhoto = async (file: File) => {
     setBusy(true);
     try {
       const img = await importImageFile(file);
-      set({ kind: 'image', imageAssetId: img.id, fit: { zoom: 1, offsetX: 0, offsetY: 0 }, opacity: 1 });
+      const cur = useEditor.getState().project?.design.background ?? bg;
+      applyBackground(
+        {
+          ...cur,
+          kind: 'image',
+          imageAssetId: img.id,
+          fit: { zoom: 1, offsetX: 0, offsetY: 0 },
+          opacity: 1,
+          overlay: cur.kind === 'image' && cur.overlay.opacity > 0 ? cur.overlay : { color: '#000000', opacity: PHOTO_OVERLAY },
+        },
+        'Cores ajustadas para ler bem sobre a foto',
+      );
       setTab('foto');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Não foi possível usar esta foto.', 'error');
@@ -152,7 +176,7 @@ export function BackgroundPanel({ bg }: { bg: Background }) {
                   bg={p.bg}
                   label={p.name}
                   active={JSON.stringify({ ...p.bg, filters: undefined, overlay: undefined, opacity: undefined }) === currentKey}
-                  onClick={() => set(deepClone(p.bg))}
+                  onClick={() => applyBackground(deepClone(p.bg), 'Cores dos textos ajustadas ao novo fundo')}
                 />
               ))}
             </div>

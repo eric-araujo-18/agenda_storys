@@ -3,7 +3,7 @@ import { ImagePlus, Trash2 } from 'lucide-react';
 import { useBrand } from '../store/brand';
 import { importImageFile, useAssetImage } from '../store/assets';
 import { toast } from '../store/ui';
-import { FONTS } from '../engine/fonts';
+import { FontPicker } from '../components/FontPicker';
 import { Button, ColorField, Field, SectionTitle, inputClass } from '../ui/controls';
 import { formatInstagram, formatWhatsapp } from '../lib/brand';
 
@@ -84,16 +84,15 @@ export function BrandPage() {
         <ColorField label="Cor principal" value={brand.colors.primary} onChange={(primary) => update({ colors: { ...brand.colors, primary } })} />
         <ColorField label="Cor secundária" value={brand.colors.secondary} onChange={(secondary) => update({ colors: { ...brand.colors, secondary } })} />
         <ColorField label="Cor do texto" value={brand.colors.text} onChange={(t) => update({ colors: { ...brand.colors, text: t } })} />
-        <Field label="Fonte da marca">
-          <select className={inputClass} value={brand.font} onChange={(e) => update({ font: e.target.value })} style={{ fontFamily: `"${brand.font}"` }}>
-            {FONTS.map((f) => (
-              <option key={f.family} value={f.family} style={{ fontFamily: `"${f.family}"` }}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-        </Field>
         <p className="mt-2 text-xs text-gray-500">As cores da marca aparecem como atalhos nos seletores de cor do editor.</p>
+        <FontPicker
+          className="mt-4"
+          label="Fonte da marca"
+          value={brand.font}
+          sample={brand.companyName.trim() || brand.professionalName.trim() || 'Agenda da semana'}
+          onChange={(font) => update({ font })}
+        />
+        <p className="mt-2 text-xs text-gray-500">Usada nos textos da marca que você insere pelo editor (nome, contato, endereço).</p>
       </section>
     </div>
   );

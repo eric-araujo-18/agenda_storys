@@ -60,7 +60,13 @@ export type Prim =
   | { kind: 'line'; points: number[]; stroke: string; width: number };
 
 export interface CalendarLayout {
+  /** Todos os horários cabem com texto legível (>= MIN_FONT). */
   fits: boolean;
+  /**
+   * Não havia tamanho legível que coubesse: o texto foi reduzido abaixo do
+   * mínimo para que nenhum horário ficasse escondido (a verificação avisa).
+   */
+  squeezed?: boolean;
   fontSize: number;
   columns: number;
   contentHeight: number;
@@ -71,6 +77,16 @@ export interface CalendarLayout {
 }
 
 export const MIN_FONT = 24;
+/** Menor tamanho usado ao reduzir a agenda para caber inteira na caixa. */
+export const SQUEEZE_MIN_FONT = 10;
+
+export interface LayoutOptions {
+  /**
+   * Só responde se cabe legível, sem montar o desenho de reserva (mais rápido;
+   * usado para decidir a divisão em vários Stories).
+   */
+  probe?: boolean;
+}
 export const STATUS_LABEL: Record<SlotStatus, string> = {
   available: 'Disponível',
   busy: 'Ocupado',
@@ -324,12 +340,26 @@ function legendLayout(f: number, c: Ctx) {
   const itemGap = Math.round(ls * 1.1);
   const widths = items.map((s) => dotR * 2 + ls * 0.35 + measure(STATUS_LABEL[s], { family: style.fontFamily, size: ls, bold: false }));
   const total = widths.reduce((a, b) => a + b, 0) + itemGap * (items.length - 1);
+  const card = style.dayCard.enabled;
   const height = Math.round(ls * 1.6);
+  const cardPad = card ? Math.round(ls * 0.8) : 0;
   return {
     height,
-    width: total,
+    width: total + cardPad * 2,
     draw(x: number, y: number, w: number, out: Prim[]) {
       let cx = x + (w - total) / 2;
+      if (card) {
+        // A legenda ganha o mesmo cartão dos dias: continua legível sobre fotos e fundos estampados.
+        out.push({
+          kind: 'rect',
+          x: cx - cardPad,
+          y,
+          w: total + cardPad * 2,
+          h: height,
+          fill: withAlpha(style.dayCard.fill, style.dayCard.opacity),
+          radius: Math.min(style.dayCard.radius, height / 2),
+        });
+      }
       items.forEach((s, i) => {
         out.push({ kind: 'circle', x: cx + dotR, y: y + height / 2, r: dotR, fill: style.colors[s] });
         out.push({
@@ -539,9 +569,36 @@ function tryGrid(days: CalDay[], f: number, c: Ctx): Attempt | null {
   };
 }
 
+/** Reduz um desenho pronto proporcionalmente (último recurso para caber na caixa). */
+function scalePrims(prims: Prim[], s: number, dx: number, dy: number): Prim[] {
+  return prims.map((p): Prim => {
+    switch (p.kind) {
+      case 'rect':
+        return {
+          ...p,
+          x: p.x * s + dx,
+          y: p.y * s + dy,
+          w: p.w * s,
+          h: p.h * s,
+          radius: p.radius === undefined ? undefined : p.radius * s,
+          strokeWidth: p.strokeWidth === undefined ? undefined : p.strokeWidth * s,
+        };
+      case 'text':
+        return { ...p, x: p.x * s + dx, y: p.y * s + dy, w: p.w * s, size: p.size * s };
+      case 'circle':
+        return { ...p, x: p.x * s + dx, y: p.y * s + dy, r: p.r * s };
+      case 'line':
+        return { ...p, points: p.points.map((v, i) => (i % 2 === 0 ? v * s + dx : v * s + dy)), width: p.width * s };
+    }
+  });
+}
+
 /**
  * Calcula o layout. Tenta do maior tamanho (style.maxFontSize) até o mínimo
- * legível (MIN_FONT), com 1 a 3 colunas no modo automático.
+ * legível (MIN_FONT), com 1 a 3 colunas no modo automático. Se nada couber
+ * legível, a agenda é reduzida até caber inteira na caixa: nenhum horário fica
+ * escondido atrás de outros elementos ou fora da imagem (a verificação avisa e
+ * sugere dividir em vários Stories).
  */
 export function layoutCalendar(
   days: CalDay[],
@@ -549,6 +606,7 @@ export function layoutCalendar(
   W: number,
   H: number,
   measure: Measure,
+  opts: LayoutOptions = {},
 ): CalendarLayout {
   const c: Ctx = { style, measure, W, H };
   const shown = style.closedDays === 'hide' ? days.filter((d) => !d.closed) : days;
@@ -570,54 +628,79 @@ export function layoutCalendar(
   const maxF = Math.max(MIN_FONT, Math.round(style.maxFontSize));
   const colOptions: number[] =
     style.columns === 'auto' ? [1, 2, 3].filter((k) => k <= shown.length) : [Math.min(style.columns, shown.length)];
-
-  let fallback: { attempt: Attempt; f: number } | null = null;
-  for (let f = maxF; f >= MIN_FONT; f--) {
-    const attempts: Attempt[] = [];
-    if (style.layout === 'grid') {
+  const attemptsAt = (f: number, kind: 'grid' | 'stacked'): Attempt[] => {
+    if (kind === 'grid') {
       const a = tryGrid(shown, f, c);
-      if (a) attempts.push(a);
-    } else {
-      for (const k of colOptions) {
-        const a = tryStacked(shown, f, k, c);
-        if (a) attempts.push(a);
-      }
+      return a ? [a] : [];
     }
-    const fit = attempts.find((a) => a.height <= H);
-    if (fit) {
-      const prims: Prim[] = [];
-      fit.draw(prims);
-      return { fits: true, fontSize: f, columns: fit.columns, contentHeight: fit.height, overflowBy: 0, prims, dayCount: shown.length };
+    const out: Attempt[] = [];
+    for (const k of colOptions) {
+      const a = tryStacked(shown, f, k, c);
+      if (a) out.push(a);
     }
-    if (f === MIN_FONT || !fallback) {
-      const best = attempts.sort((a, b) => a.height - b.height)[0];
-      if (best && (!fallback || f === MIN_FONT)) fallback = { attempt: best, f };
+    return out;
+  };
+  const result = (a: Attempt, f: number, fits: boolean): CalendarLayout => {
+    const prims: Prim[] = [];
+    a.draw(prims);
+    return { fits, squeezed: !fits, fontSize: f, columns: a.columns, contentHeight: a.height, overflowBy: 0, prims, dayCount: shown.length };
+  };
+  const primary = style.layout === 'grid' ? 'grid' : 'stacked';
+
+  if (opts.probe) {
+    // Letras menores nunca ocupam mais espaço: basta testar o menor tamanho legível.
+    const fits = attemptsAt(MIN_FONT, primary).some((a) => a.height <= H);
+    return { fits, fontSize: MIN_FONT, columns: 1, contentHeight: fits ? H : H + 1, overflowBy: fits ? 0 : 1, prims: [], dayCount: shown.length };
+  }
+
+  // 1) Maior tamanho legível que cabe.
+  for (let f = maxF; f >= MIN_FONT; f--) {
+    const fit = attemptsAt(f, primary).find((a) => a.height <= H);
+    if (fit) return result(fit, f, true);
+  }
+
+  // 2) Nada cabe legível: reduz o texto até caber (a tabela que não comporta
+  //    tantos dias passa a usar etiquetas).
+  const kinds: Array<'grid' | 'stacked'> = primary === 'grid' ? ['grid', 'stacked'] : ['stacked'];
+  let smallest: { a: Attempt; f: number } | null = null;
+  for (const kind of kinds) {
+    for (let f = MIN_FONT - 1; f >= SQUEEZE_MIN_FONT; f--) {
+      const attempts = attemptsAt(f, kind);
+      const fit = attempts.find((a) => a.height <= H);
+      if (fit) return result(fit, f, false);
+      for (const a of attempts) if (!smallest || a.height < smallest.a.height) smallest = { a, f };
     }
   }
 
-  if (fallback) {
+  // 3) Último recurso: reduz o desenho inteiro para caber na altura da caixa.
+  if (smallest) {
     const prims: Prim[] = [];
-    fallback.attempt.draw(prims);
+    smallest.a.draw(prims);
+    const s = H / smallest.a.height;
     return {
       fits: false,
-      fontSize: fallback.f,
-      columns: fallback.attempt.columns,
-      contentHeight: fallback.attempt.height,
-      overflowBy: Math.max(0, fallback.attempt.height - H),
-      prims,
+      squeezed: true,
+      fontSize: Math.max(1, Math.round(smallest.f * s)),
+      columns: smallest.a.columns,
+      contentHeight: H,
+      overflowBy: 0,
+      prims: scalePrims(prims, s, (W - W * s) / 2, 0),
       dayCount: shown.length,
     };
   }
-  // Nem a largura comporta o conteúdo no tamanho mínimo.
+
+  // Nem a largura comporta o conteúdo no menor tamanho.
+  const reason = 'A caixa da agenda é estreita demais para os horários.';
+  const f = Math.max(12, Math.min(28, Math.floor(W / 22)));
   return {
     fits: false,
     fontSize: MIN_FONT,
     columns: 1,
     contentHeight: H + 1,
     overflowBy: 1,
-    prims: [],
+    prims: [{ kind: 'text', x: 0, y: H / 2 - f / 2, w: W, text: 'Aumente a caixa', size: f, family: style.fontFamily, bold: true, fill: style.textColor, align: 'center' }],
     dayCount: shown.length,
-    emptyReason: 'A caixa da agenda é estreita demais para os horários.',
+    emptyReason: reason,
   };
 }
 
@@ -653,7 +736,7 @@ export function autoDaysPerStory(
   for (let pages = 1; pages <= shown.length; pages++) {
     const per = Math.ceil(shown.length / pages);
     const chunks = chunkDays(shown, per);
-    if (chunks.every((ch) => layoutCalendar(ch, style, W, H, measure).fits)) return per;
+    if (chunks.every((ch) => layoutCalendar(ch, style, W, H, measure, { probe: true }).fits)) return per;
   }
   return 1;
 }

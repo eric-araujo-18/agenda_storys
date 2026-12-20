@@ -1,17 +1,21 @@
+import { type CSSProperties, type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Maximize2 } from 'lucide-react';
 import { useEditor } from '../store';
 import { ArrangeTab, Tabs, useBrandColors, useTab } from '../common';
 import { useEditorContext } from '../context';
 import { DisplayControls, DaysControls, PeriodControls } from './PeriodPanel';
-import { FONTS } from '../../engine/fonts';
-import { layoutCalendar } from '../../engine/calendarLayout';
+import { cssFamily } from '../../engine/fonts';
+import { type CalendarLayout, MIN_FONT, layoutCalendar } from '../../engine/calendarLayout';
+import { applyFix, canGrowCalendar } from '../../engine/checks';
 import { canvasMeasure } from '../../engine/measure';
 import type { CalendarElement, CalendarStyle } from '../../engine/types';
 import { getDayInfo } from '../../lib/schedule';
+import { readableOn, withAlpha } from '../../lib/color';
 import { useAgenda, useAgendaData } from '../../store/agenda';
 import { DayCard } from '../../components/SlotGrid';
-import { Button, ColorField, Segmented, Slider, Toggle, cx, inputClass } from '../../ui/controls';
+import { FontPicker } from '../../components/FontPicker';
+import { Button, ColorField, Segmented, Slider, Toggle, cx } from '../../ui/controls';
 
 const TABS = [
   { id: 'horarios', label: 'Horários' },
@@ -72,21 +76,17 @@ export function CalendarPanel({ el }: { el: CalendarElement }) {
 
         {tab === 'layout' && (
           <div className="space-y-3">
-            <div className={cx('rounded-xl px-3 py-2 text-xs', layout.fits ? 'bg-green-50 text-green-900' : 'bg-red-50 text-red-900')}>
-              {layout.fits
-                ? `Organização automática: texto de ${layout.fontSize}px em ${layout.columns} coluna${layout.columns === 1 ? '' : 's'}.`
-                : 'Os horários não cabem legíveis nesta caixa. Aumente a caixa, use o layout Tabela, exiba menos dias ou divida em vários Stories.'}
+            <FitStatus el={el} layout={layout} />
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Como mostrar os horários</p>
+              <div role="radiogroup" aria-label="Layout" className="grid grid-cols-3 gap-2">
+                {LAYOUTS.map((o) => (
+                  <VisualOption key={o.value} active={st.layout === o.value} label={o.label} hint={o.hint} onClick={() => set({ layout: o.value })}>
+                    <LayoutSketch kind={o.value} st={st} />
+                  </VisualOption>
+                ))}
+              </div>
             </div>
-            <Segmented
-              ariaLabel="Layout"
-              value={st.layout}
-              onChange={(layout) => set({ layout })}
-              options={[
-                { value: 'chips', label: 'Etiquetas' },
-                { value: 'list', label: 'Lista' },
-                { value: 'grid', label: 'Tabela' },
-              ]}
-            />
             {st.layout !== 'grid' && (
               <div>
                 <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Colunas</p>
@@ -107,17 +107,13 @@ export function CalendarPanel({ el }: { el: CalendarElement }) {
             {st.layout !== 'list' && (
               <div>
                 <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Estilo dos horários</p>
-                <Segmented
-                  ariaLabel="Estilo dos horários"
-                  size="sm"
-                  value={st.chipStyle}
-                  onChange={(chipStyle) => set({ chipStyle })}
-                  options={[
-                    { value: 'filled', label: 'Preenchido' },
-                    { value: 'soft', label: 'Suave' },
-                    { value: 'outline', label: 'Contorno' },
-                  ]}
-                />
+                <div role="radiogroup" aria-label="Estilo dos horários" className="grid grid-cols-3 gap-2">
+                  {CHIP_STYLES.map((o) => (
+                    <VisualOption key={o.value} active={st.chipStyle === o.value} label={o.label} onClick={() => set({ chipStyle: o.value })}>
+                      <ChipSample st={st} kind={o.value} />
+                    </VisualOption>
+                  ))}
+                </div>
               </div>
             )}
             <div>
@@ -193,30 +189,7 @@ export function CalendarPanel({ el }: { el: CalendarElement }) {
           </div>
         )}
 
-        {tab === 'fonte' && (
-          <div className="space-y-3">
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] font-semibold text-gray-600">Fonte dos horários</span>
-              <select className={inputClass} value={st.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })} style={{ fontFamily: `"${st.fontFamily}"` }}>
-                {FONTS.map((f) => (
-                  <option key={f.family} value={f.family}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-[13px] font-semibold text-gray-600">Fonte dos dias</span>
-              <select className={inputClass} value={st.headerFontFamily} onChange={(e) => set({ headerFontFamily: e.target.value })} style={{ fontFamily: `"${st.headerFontFamily}"` }}>
-                {FONTS.map((f) => (
-                  <option key={f.family} value={f.family}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        )}
+        {tab === 'fonte' && <CalendarFonts st={st} set={set} />}
 
         {tab === 'organizar' && (
           <div>
@@ -226,6 +199,212 @@ export function CalendarPanel({ el }: { el: CalendarElement }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------- organização (visual) -------------------------- */
+
+const LAYOUTS: Array<{ value: CalendarStyle['layout']; label: string; hint: string }> = [
+  { value: 'chips', label: 'Etiquetas', hint: 'lado a lado' },
+  { value: 'list', label: 'Lista', hint: 'um por linha' },
+  { value: 'grid', label: 'Tabela', hint: 'dias em colunas' },
+];
+
+const CHIP_STYLES: Array<{ value: CalendarStyle['chipStyle']; label: string }> = [
+  { value: 'filled', label: 'Preenchido' },
+  { value: 'soft', label: 'Suave' },
+  { value: 'outline', label: 'Contorno' },
+];
+
+function VisualOption({
+  active,
+  label,
+  hint,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  label: string;
+  hint?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={cx(
+        'focus-ring flex min-w-0 flex-col items-center gap-1 rounded-xl px-1.5 pt-2.5 pb-2 text-center ring-1 transition',
+        active ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-black/10 active:bg-gray-50',
+      )}
+    >
+      <span className="flex h-11 w-full items-center justify-center" aria-hidden="true">
+        {children}
+      </span>
+      <span className="text-[13px] leading-tight font-semibold">{label}</span>
+      {hint && <span className="text-[11px] leading-tight text-gray-500">{hint}</span>}
+    </button>
+  );
+}
+
+/** Desenho em miniatura de cada organização (orienta a escolha). */
+function LayoutSketch({ kind, st }: { kind: CalendarStyle['layout']; st: CalendarStyle }) {
+  const a = st.colors.available;
+  const b = st.colors.busy;
+  const bar = <span className="block h-1.5 w-7 rounded-full bg-gray-400" />;
+  if (kind === 'chips') {
+    return (
+      <span className="flex w-16 flex-col gap-1">
+        {bar}
+        <span className="flex flex-wrap gap-1">
+          {[a, b, a, a, b, a].map((c, i) => (
+            <span key={i} className="block h-2.5 w-4 rounded-full" style={{ background: c }} />
+          ))}
+        </span>
+      </span>
+    );
+  }
+  if (kind === 'list') {
+    return (
+      <span className="flex w-16 flex-col gap-1">
+        {bar}
+        {[a, b, a].map((c, i) => (
+          <span key={i} className="flex items-center gap-1">
+            <span className="block h-2 w-2 rounded-full" style={{ background: c }} />
+            <span className="block h-1.5 flex-1 rounded-full bg-gray-300" />
+          </span>
+        ))}
+      </span>
+    );
+  }
+  return (
+    <span className="grid w-16 grid-cols-3 gap-0.5">
+      {[0, 1, 2].map((i) => (
+        <span key={`h${i}`} className="block h-1.5 rounded-sm bg-gray-400" />
+      ))}
+      {[a, b, a, a, a, b, b, a, a].map((c, i) => (
+        <span key={i} className="block h-2.5 rounded-sm" style={{ background: c }} />
+      ))}
+    </span>
+  );
+}
+
+function ChipSample({ st, kind }: { st: CalendarStyle; kind: CalendarStyle['chipStyle'] }) {
+  const c = st.colors.available;
+  const look: CSSProperties =
+    kind === 'filled'
+      ? { background: c, color: readableOn(c) }
+      : kind === 'soft'
+        ? { background: withAlpha(c, 0.16), boxShadow: `inset 0 0 0 1.5px ${withAlpha(c, 0.5)}`, color: '#111827' }
+        : { boxShadow: `inset 0 0 0 2px ${c}`, color: '#111827' };
+  return (
+    <span
+      className="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-bold"
+      style={{ ...look, fontFamily: cssFamily(st.fontFamily) }}
+    >
+      {kind !== 'filled' && <span className="block h-2 w-2 rounded-full" style={{ background: c }} />}
+      09:00
+    </span>
+  );
+}
+
+/** Situação da organização automática, com atalhos quando não cabe legível. */
+function FitStatus({ el, layout }: { el: CalendarElement; layout: CalendarLayout }) {
+  const { project, model, page, brand } = useEditorContext();
+  const update = useEditor((s) => s.update);
+  const setPage = useEditor((s) => s.setPage);
+  const canSplit = !layout.fits && model.suggestedPages > 1 && project.pagination.mode !== 'auto';
+  const canGrow = canGrowCalendar(project, el, page, brand);
+  const grow = () => update((p) => applyFix(p, { type: 'grow-calendar', id: el.id }, page, brand));
+  if (layout.fits) {
+    return (
+      <div className="rounded-xl bg-green-50 px-3 py-2 text-xs text-green-900">
+        <p>
+          Organização automática: texto de {layout.fontSize}px em {layout.columns} coluna{layout.columns === 1 ? '' : 's'}.
+        </p>
+        {canGrow && layout.fontSize < el.style.maxFontSize && (
+          <button type="button" onClick={grow} className="mt-1 inline-flex items-center gap-1 font-semibold text-green-800 underline underline-offset-2">
+            <Maximize2 className="h-3.5 w-3.5" />
+            Aumentar a agenda até o espaço livre (letras maiores)
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-950 ring-1 ring-amber-200">
+      <p>
+        {layout.squeezed
+          ? `Para caber todos os horários nesta caixa, o texto ficou pequeno (${layout.fontSize}px; o ideal é a partir de ${MIN_FONT}px).`
+          : 'A caixa da agenda está estreita demais para os horários.'}
+      </p>
+      {canSplit || canGrow ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {canSplit && (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                update((p) => applyFix(p, { type: 'split' }, page, brand));
+                setPage(0);
+              }}
+            >
+              Dividir em {model.suggestedPages} Stories
+            </Button>
+          )}
+          {canGrow && (
+            <Button size="sm" icon={<Maximize2 className="h-4 w-4" />} onClick={grow}>
+              Usar o espaço livre
+            </Button>
+          )}
+        </div>
+      ) : (
+        <p className="mt-1">Exiba menos dias (aba Dias) ou ative “Mostrar só horários disponíveis”.</p>
+      )}
+    </div>
+  );
+}
+
+function CalendarFonts({ st, set }: { st: CalendarStyle; set: (patch: Partial<CalendarStyle>) => void }) {
+  // Separar as fontes só mostra a escolha de cada parte: nada muda na arte até escolher.
+  const [separate, setSeparate] = useState(st.fontFamily !== st.headerFontFamily);
+  const [target, setTarget] = useState<'horarios' | 'dias'>('horarios');
+  const editing = separate ? target : 'ambos';
+  return (
+    <div className="space-y-3">
+      <Toggle
+        checked={!separate}
+        onChange={(on) => {
+          setSeparate(!on);
+          if (on && st.headerFontFamily !== st.fontFamily) set({ headerFontFamily: st.fontFamily });
+        }}
+        label="Mesma fonte nos dias e nos horários"
+      />
+      {separate && (
+        <Segmented
+          ariaLabel="Qual fonte mudar"
+          size="sm"
+          value={target}
+          onChange={setTarget}
+          options={[
+            { value: 'horarios', label: 'Horários' },
+            { value: 'dias', label: 'Nome dos dias' },
+          ]}
+        />
+      )}
+      {editing === 'dias' ? (
+        <FontPicker label="Fonte do nome dos dias" value={st.headerFontFamily} sample="SEGUNDA-FEIRA" onChange={(headerFontFamily) => set({ headerFontFamily })} />
+      ) : (
+        <FontPicker
+          label={editing === 'ambos' ? 'Fonte da agenda' : 'Fonte dos horários'}
+          value={st.fontFamily}
+          sample={editing === 'ambos' ? 'SEGUNDA · 08:00 09:30' : '08:00 · 09:30 · 14:00'}
+          onChange={(fontFamily) => set(editing === 'ambos' ? { fontFamily, headerFontFamily: fontFamily } : { fontFamily })}
+        />
+      )}
     </div>
   );
 }

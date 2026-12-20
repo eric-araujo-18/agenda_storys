@@ -39,7 +39,7 @@ import { toast } from '../../store/ui';
 import { BLANK_TEMPLATE, TEMPLATES, findTemplate } from '../../templates/builtin';
 import { TemplateCard } from '../../components/TemplatePreview';
 import { Button, Field, Toggle, cx, inputClass } from '../../ui/controls';
-import { brandLogoAspect } from '../../components/storyActions';
+import { brandLogoAspect, withBackground } from '../../components/storyActions';
 
 /** Posição livre para um novo elemento (evita empilhar no mesmo lugar). */
 function freeSpot(elements: StoryElement[], y = STORY_H / 2) {
@@ -313,14 +313,22 @@ export function TemplateToolPanel() {
   const addTemplate = useSettings((s) => s.addTemplate);
   const userTemplates = useSettings((s) => s.userTemplates);
   const [name, setName] = useState('');
+  const current = project.design.background;
+  const photo = current.kind === 'image' && current.imageAssetId ? current : null;
   const apply = async (id: string) => {
     const tpl = findTemplate(id);
     const ut = userTemplates.find((u) => u.id === id);
-    const design = tpl ? tpl.build({ logoAspect: await brandLogoAspect() }) : ut ? deepClone(ut.design) : null;
+    let design = tpl ? tpl.build({ logoAspect: await brandLogoAspect() }) : ut ? deepClone(ut.design) : null;
     if (!design) return;
-    update((p) => applyDesign(p, design, id));
+    // A foto escolhida pelo usuário continua no fundo; as cores do modelo se adaptam a ela.
+    if (photo) design = withBackground(design, photo);
+    const next = design;
+    update((p) => applyDesign(p, next, id));
     useEditor.getState().select(null);
-    toast('Modelo aplicado (datas e título mantidos)', 'success', { label: 'Desfazer', run: () => useEditor.getState().undo() });
+    toast(photo ? 'Modelo aplicado (foto, datas e título mantidos)' : 'Modelo aplicado (datas e título mantidos)', 'success', {
+      label: 'Desfazer',
+      run: () => useEditor.getState().undo(),
+    });
   };
   return (
     <div className="space-y-4 pt-3">
@@ -344,10 +352,12 @@ export function TemplateToolPanel() {
         </Field>
       </div>
       <div>
-        <p className="mb-2 text-[13px] font-semibold text-gray-600">Trocar modelo (mantém período, datas e título)</p>
+        <p className="mb-2 text-[13px] font-semibold text-gray-600">
+          Trocar modelo (mantém período, datas{photo ? ', título e a sua foto' : ' e título'})
+        </p>
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
           {[...userTemplates.map((u) => ({ id: u.id, name: u.name })), { id: BLANK_TEMPLATE.id, name: 'Em branco' }, ...TEMPLATES].map((t) => (
-            <TemplateCard key={t.id} id={t.id} name={t.name} period={project.period} display={project.display} onOpen={() => apply(t.id)} />
+            <TemplateCard key={t.id} id={t.id} name={t.name} period={project.period} display={project.display} cover={photo} onOpen={() => apply(t.id)} />
           ))}
         </div>
       </div>

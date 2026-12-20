@@ -9,6 +9,12 @@ import { assetDb } from './db';
 
 const images = new Map<string, HTMLImageElement>();
 const pending = new Map<string, Promise<HTMLImageElement | undefined>>();
+/**
+ * Imagens enviadas nesta sessão: nunca são apagadas pela limpeza automática
+ * enquanto o app está aberto (uma foto escolhida em "Criar Story" ainda não
+ * pertence a nenhum projeto). Se ficarem sem uso, saem na próxima abertura.
+ */
+const importedThisSession = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -125,6 +131,7 @@ export async function importImageFile(file: File, maxSide = 2400): Promise<Impor
   const blob = await canvasToBlob(canvas, keepAlpha ? 'image/png' : 'image/jpeg', 0.92);
   canvas.width = 0;
   const id = uid('ast');
+  importedThisSession.add(id);
   await assetDb.put(id, blob);
   const img = await blobToImage(blob);
   images.set(id, img);
@@ -143,7 +150,7 @@ export async function deleteAsset(id: string) {
 export async function collectGarbage(inUse: Set<string>) {
   try {
     const all = await assetDb.keys();
-    await Promise.all(all.filter((k) => !inUse.has(k)).map((k) => deleteAsset(k)));
+    await Promise.all(all.filter((k) => !inUse.has(k) && !importedThisSession.has(k)).map((k) => deleteAsset(k)));
   } catch (err) {
     console.warn('Limpeza de imagens falhou', err);
   }

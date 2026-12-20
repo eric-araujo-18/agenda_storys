@@ -1,6 +1,6 @@
 import { deepClone, uid } from '../lib/id';
 import type { Period } from '../lib/periods';
-import { describePeriod } from '../lib/periods';
+import { describePeriod, retitleForPeriod } from '../lib/periods';
 import type { TemplateContext, TemplateDef } from '../templates/builtin';
 import { DEFAULT_DISPLAY, type Design, type DisplayOptions, type ExportSettings, type Project, type StoryElement } from './types';
 
@@ -29,14 +29,28 @@ export function createProject(design: Design, templateId: string | undefined, op
     period: { ...opts.period },
     display: { ...(opts.display ?? DEFAULT_DISPLAY) },
     excludedDates: [],
-    pagination: { mode: 'single', daysPerStory: 4 },
+    // Automático: divide em vários Stories só quando os horários não cabem legíveis em um.
+    pagination: { mode: 'auto', daysPerStory: 4 },
     design: freshIds(design),
     exportSettings: { ...(opts.exportSettings ?? { format: 'png', quality: 0.95 }) },
   };
 }
 
+/** Ajusta títulos automáticos ("AGENDA DA SEMANA") ao período escolhido. */
+export function adaptTextsToPeriod(design: Design, period: Period): Design {
+  let changed = false;
+  const elements = design.elements.map((e) => {
+    if (e.type !== 'text' || (e.role !== 'title' && e.role !== 'subtitle')) return e;
+    const text = retitleForPeriod(e.text, period, e.role);
+    if (text === null) return e;
+    changed = true;
+    return { ...e, text };
+  });
+  return changed ? { ...design, elements } : design;
+}
+
 export function createProjectFromTemplate(tpl: TemplateDef, opts: NewProjectOptions): Project {
-  const p = createProject(tpl.build(opts.ctx), tpl.id, opts);
+  const p = createProject(adaptTextsToPeriod(tpl.build(opts.ctx), opts.period), tpl.id, opts);
   if (tpl.pagination) p.pagination = { ...tpl.pagination };
   return p;
 }

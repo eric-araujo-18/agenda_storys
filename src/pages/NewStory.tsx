@@ -4,13 +4,14 @@ import { CalendarRange, Sparkles } from 'lucide-react';
 import { addDays, addMonths, diffDays, formatDateLabel, formatPeriod, isDateKey, startOfMonth, todayKey, weekdayName } from '../lib/dates';
 import { type Period, describePeriod, isWeekendRef, makePeriod, remainingMonth, remainingWeek, suggestThemes, THEME_LABELS } from '../lib/periods';
 import { countStatuses, getDays } from '../lib/schedule';
-import { DEFAULT_DISPLAY, type DisplayOptions } from '../engine/types';
+import { type Background, DEFAULT_DISPLAY, type DisplayOptions } from '../engine/types';
 import { useAgendaData } from '../store/agenda';
 import { useSettings } from '../store/settings';
 import { toast } from '../store/ui';
 import { BLANK_TEMPLATE, TEMPLATES, TEMPLATE_CATEGORIES, type TemplateCategory, findTemplate } from '../templates/builtin';
 import { TemplateCard, TemplatePreviewSheet } from '../components/TemplatePreview';
 import { createStory } from '../components/storyActions';
+import { CoverPicker } from '../components/CoverPicker';
 import { Chip, Field, SectionTitle, Toggle, inputClass } from '../ui/controls';
 import { HScroll } from '../ui/HScroll';
 
@@ -58,6 +59,7 @@ export function NewStoryPage() {
   const [display, setDisplay] = useState<DisplayOptions>(DEFAULT_DISPLAY);
   const [category, setCategory] = useState<TemplateCategory | 'Sugeridos' | 'Todos'>('Sugeridos');
   const [preview, setPreview] = useState<{ id: string; name: string } | null>(null);
+  const [cover, setCover] = useState<Background | null>(null);
 
   const period = useMemo(() => presetPeriod(preset, custom), [preset, custom]);
   const counts = useMemo(() => countStatuses(getDays(agenda, period.start, period.end)), [agenda, period]);
@@ -78,7 +80,7 @@ export function NewStoryPage() {
     const tpl = findTemplate(id);
     const ut = userTemplates.find((u) => u.id === id);
     try {
-      const p = await createStory(tpl ? { template: tpl } : { user: ut! }, period, display);
+      const p = await createStory(tpl ? { template: tpl } : { user: ut! }, period, display, { cover });
       navigate(`/editor/${p.id}`);
     } catch (err) {
       console.error(err);
@@ -158,8 +160,13 @@ export function NewStoryPage() {
         <p className="mt-1 text-xs text-gray-500">Você pode mudar essas opções a qualquer momento no editor.</p>
       </section>
 
+      <section className="card mt-3 p-4">
+        <SectionTitle>3. Foto de fundo (opcional)</SectionTitle>
+        <CoverPicker value={cover} onChange={setCover} />
+      </section>
+
       <section className="mt-5">
-        <SectionTitle>3. Escolha um modelo</SectionTitle>
+        <SectionTitle>4. Escolha um modelo</SectionTitle>
         <HScroll wrapLg fade="app" wrapperClassName="-mx-4 mb-3" className="gap-2 px-4">
           {(['Sugeridos', 'Todos', ...TEMPLATE_CATEGORIES] as const).map((c) => (
             <Chip key={c} active={category === c} onClick={() => setCategory(c)}>
@@ -174,9 +181,9 @@ export function NewStoryPage() {
           </p>
         )}
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          <TemplateCard id={BLANK_TEMPLATE.id} name="Em branco" period={period} display={display} onOpen={() => setPreview({ id: BLANK_TEMPLATE.id, name: 'Em branco' })} />
+          <TemplateCard id={BLANK_TEMPLATE.id} name="Em branco" period={period} display={display} cover={cover} onOpen={() => setPreview({ id: BLANK_TEMPLATE.id, name: 'Em branco' })} />
           {userTemplates.map((u) => (
-            <TemplateCard key={u.id} id={u.id} name={u.name} period={period} display={display} badge="Meu" onOpen={() => setPreview({ id: u.id, name: u.name })} />
+            <TemplateCard key={u.id} id={u.id} name={u.name} period={period} display={display} cover={cover} badge="Meu" onOpen={() => setPreview({ id: u.id, name: u.name })} />
           ))}
           {list.map((t) => (
             <TemplateCard
@@ -185,6 +192,7 @@ export function NewStoryPage() {
               name={t.name}
               period={period}
               display={display}
+              cover={cover}
               badge={suggested.includes(t) ? THEME_LABELS[t.themes[0]] : undefined}
               onOpen={() => setPreview({ id: t.id, name: t.name })}
             />
@@ -192,7 +200,17 @@ export function NewStoryPage() {
         </div>
       </section>
 
-      <TemplatePreviewSheet template={preview} period={period} display={display} onClose={() => setPreview(null)} onUse={use} />
+      <TemplatePreviewSheet
+        template={preview}
+        period={period}
+        display={display}
+        cover={cover}
+        onCoverChange={setCover}
+        siblings={[{ id: BLANK_TEMPLATE.id, name: 'Em branco' }, ...userTemplates.map((u) => ({ id: u.id, name: u.name })), ...list.map((t) => ({ id: t.id, name: t.name }))]}
+        onNavigate={setPreview}
+        onClose={() => setPreview(null)}
+        onUse={use}
+      />
     </div>
   );
 }

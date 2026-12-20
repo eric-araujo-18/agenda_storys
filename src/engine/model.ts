@@ -81,7 +81,7 @@ export function buildStoryModel(project: Project, agenda: AgendaData, measure: M
   if (!cal || shownDays.length <= 1) {
     pages = [{ index: 0, total: 1, days: calDays, start: period.start, end: period.end }];
   } else {
-    singleFits = layoutCalendar(calDays, cal.style, cal.width, cal.height, measure).fits;
+    singleFits = layoutCalendar(calDays, cal.style, cal.width, cal.height, measure, { probe: true }).fits;
     if (!singleFits) {
       const per = autoDaysPerStory(calDays, cal.style, cal.width, cal.height, measure);
       suggestedPages = Math.ceil(shownDays.length / per);
