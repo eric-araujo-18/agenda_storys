@@ -26,12 +26,13 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   block?: boolean;
 }
 
+// hover: só no computador (o Tailwind v4 aplica hover apenas onde há mouse)
 const VARIANTS: Record<Variant, string> = {
-  primary: 'gradient-brand text-white shadow-[0_8px_20px_-8px_rgba(124,58,237,0.7)] active:brightness-95',
-  secondary: 'bg-white text-ink ring-1 ring-black/10 active:bg-gray-50',
-  ghost: 'bg-transparent text-ink active:bg-black/5',
-  danger: 'bg-red-600 text-white active:bg-red-700',
-  soft: 'bg-brand-50 text-brand-700 active:bg-brand-100',
+  primary: 'gradient-brand text-white shadow-[0_8px_20px_-8px_rgba(124,58,237,0.7)] hover:brightness-110 active:brightness-95',
+  secondary: 'bg-white text-ink ring-1 ring-black/10 hover:bg-gray-50 active:bg-gray-100',
+  ghost: 'bg-transparent text-ink hover:bg-black/5 active:bg-black/10',
+  danger: 'bg-red-600 text-white hover:bg-red-700 active:bg-red-800',
+  soft: 'bg-brand-50 text-brand-700 hover:bg-brand-100 active:bg-brand-200',
 };
 
 const SIZES = {
@@ -78,7 +79,7 @@ export function IconButton({
       title={label}
       className={mx(
         'focus-ring inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition disabled:opacity-35',
-        active ? 'bg-brand-100 text-brand-700' : 'text-ink active:bg-black/5',
+        active ? 'bg-brand-100 text-brand-700' : 'text-ink hover:bg-black/5 active:bg-black/10',
         className,
       )}
       {...rest}
@@ -213,7 +214,7 @@ export function Segmented<T extends string | number>({
           className={cx(
             'focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-lg font-semibold transition',
             size === 'sm' ? 'h-8 text-xs' : 'min-h-10 py-1 text-sm',
-            o.value === value ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-600',
+            o.value === value ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-600 hover:bg-white/60 hover:text-ink',
           )}
         >
           {o.icon}
@@ -252,7 +253,7 @@ export function Chip({
       aria-pressed={active}
       className={cx(
         'focus-ring h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition',
-        active ? 'bg-ink text-white' : 'bg-white text-gray-700 ring-1 ring-black/10',
+        active ? 'bg-ink text-white' : 'bg-white text-gray-700 ring-1 ring-black/10 hover:bg-gray-50',
         className,
       )}
     >
@@ -334,7 +335,7 @@ export function ColorField({
             aria-label={`Cor ${c}`}
             onClick={() => onChange(c)}
             className={cx(
-              'relative h-8 w-8 shrink-0 rounded-full ring-1 ring-black/15 transition',
+              'relative h-8 w-8 shrink-0 rounded-full ring-1 ring-black/15 transition hover:scale-110',
               c.toLowerCase() === value.toLowerCase() && 'ring-2 ring-brand-600 ring-offset-2',
             )}
             style={{ background: c }}

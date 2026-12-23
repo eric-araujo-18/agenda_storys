@@ -119,7 +119,7 @@ export function ScheduleConfigPage() {
                       if (o.off) setDayOff(date, false);
                       if (o.schedule) setCustomSchedule(date, null);
                     }}
-                    className="focus-ring flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 active:bg-black/5"
+                    className="focus-ring flex h-10 w-10 items-center justify-center rounded-xl text-gray-500 hover:bg-black/5 active:bg-black/5"
                   >
                     <Trash2 className="h-4.5 w-4.5" />
                   </button>

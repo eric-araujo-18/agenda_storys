@@ -65,7 +65,7 @@ export function DayScheduleEditor({
                     aria-label={`Remover período ${i + 1}`}
                     disabled={value.periods.length <= 1}
                     onClick={() => set({ periods: value.periods.filter((_, j) => j !== i) })}
-                    className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 active:bg-black/5 disabled:opacity-30"
+                    className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 hover:bg-black/5 active:bg-black/5 disabled:opacity-30"
                   >
                     <Trash2 className="h-4.5 w-4.5" />
                   </button>
@@ -128,7 +128,7 @@ export function DayScheduleEditor({
                       type="button"
                       aria-label={`Remover pausa ${i + 1}`}
                       onClick={() => set({ pauses: value.pauses.filter((_, j) => j !== i) })}
-                      className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 active:bg-black/5"
+                      className="focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-gray-500 hover:bg-black/5 active:bg-black/5"
                     >
                       <Trash2 className="h-4.5 w-4.5" />
                     </button>

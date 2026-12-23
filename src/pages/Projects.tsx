@@ -77,20 +77,27 @@ export function ProjectsPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {list.map((p) => (
           <div key={p.id} className="card overflow-hidden">
-            <button type="button" className="focus-ring block w-full text-left" onClick={() => navigate(`/editor/${p.id}`)} aria-label={`Abrir ${p.name}`}>
+            <button
+              type="button"
+              className="focus-ring block w-full text-left transition hover:brightness-95"
+              onClick={() => navigate(`/editor/${p.id}`)}
+              aria-label={`Abrir ${p.name}`}
+              title={p.name}
+            >
               <StoryThumb project={p} alt={p.name} />
             </button>
             <div className="flex items-start gap-1 p-2.5">
-              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => navigate(`/editor/${p.id}`)}>
-                <span className="block truncate text-[13px] font-bold">{p.name}</span>
-                <span className="block truncate text-[11px] text-gray-500 first-letter:uppercase">{describePeriod(p.period)}</span>
-                <span className="block truncate text-[11px] text-gray-400">Editado {timeAgo(p.updatedAt)}</span>
+              <button type="button" className="min-w-0 flex-1 text-left hover:text-brand-700" onClick={() => navigate(`/editor/${p.id}`)} title={p.name}>
+                {/* nome inteiro em até duas linhas: nomes longos ("Story — 23 a 27 de dezembro") eram cortados */}
+                <span className="line-clamp-2 text-[13px] leading-snug font-bold break-words">{p.name}</span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-gray-500 first-letter:uppercase">{describePeriod(p.period)}</span>
+                <span className="mt-0.5 block text-[11px] leading-snug text-gray-400">Editado {timeAgo(p.updatedAt)}</span>
               </button>
               <button
                 type="button"
                 aria-label={`Opções de ${p.name}`}
                 onClick={() => setMenu(p)}
-                className="focus-ring -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 active:bg-black/5"
+                className="focus-ring -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-black/5 active:bg-black/5"
               >
                 <MoreVertical className="h-4.5 w-4.5" />
               </button>

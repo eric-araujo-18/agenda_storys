@@ -24,8 +24,9 @@ export function FavoriteButton({ id, className }: { id: string; className?: stri
         e.stopPropagation();
         toggle(id);
       }}
+      title={fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
       className={cx(
-        'focus-ring flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow ring-1 ring-black/5 backdrop-blur',
+        'focus-ring flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow ring-1 ring-black/5 backdrop-blur transition hover:bg-white hover:text-amber-500',
         className,
       )}
     >
@@ -61,19 +62,26 @@ export function TemplateCard({
   const pages = usePageCount(p);
   if (!p) return null;
   return (
-    <div className="relative">
-      <button type="button" onClick={onOpen} className="focus-ring block w-full text-left" aria-label={`Visualizar modelo ${name}`}>
-        <StoryThumb project={p} alt={`Modelo ${name}`} className="rounded-2xl shadow-sm ring-1 ring-black/5" />
-        <span className="mt-1.5 block truncate text-[13px] font-semibold">{name}</span>
+    <div className="group relative">
+      <button type="button" onClick={onOpen} className="focus-ring block w-full rounded-2xl text-left" aria-label={`Visualizar modelo ${name}`} title={name}>
+        <span className="relative block">
+          <StoryThumb
+            project={p}
+            alt={`Modelo ${name}`}
+            className="rounded-2xl shadow-sm ring-1 ring-black/5 transition group-hover:shadow-md group-hover:ring-brand-300"
+          />
+          {pages > 1 && (
+            <span className="pointer-events-none absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
+              <Layers className="h-3 w-3" />
+              {pages} Stories
+            </span>
+          )}
+        </span>
+        {/* nome inteiro em até duas linhas (cortar no meio escondia o nome dos modelos em cartões estreitos) */}
+        <span className="mt-1.5 line-clamp-2 text-[13px] leading-tight font-semibold break-words">{name}</span>
       </button>
       {badge && (
-        <span className="absolute top-2 left-2 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-amber-950 shadow">{badge}</span>
-      )}
-      {pages > 1 && (
-        <span className="pointer-events-none absolute bottom-8 left-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white">
-          <Layers className="h-3 w-3" />
-          {pages} Stories
-        </span>
+        <span className="pointer-events-none absolute top-2 left-2 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-bold text-amber-950 shadow">{badge}</span>
       )}
       <FavoriteButton id={id} className="absolute top-2 right-2" />
     </div>
@@ -121,7 +129,8 @@ export function TemplatePreviewSheet({
       title={template?.name}
       footer={
         <div className="flex gap-2">
-          {template && <FavoriteButton id={template.id} className="h-12 w-12 shrink-0 rounded-xl" />}
+          {/* mesma altura do botão ao lado (size lg = h-14) */}
+          {template && <FavoriteButton id={template.id} className="h-14 w-14 shrink-0 rounded-2xl" />}
           <Button
             variant="primary"
             size="lg"
@@ -158,7 +167,8 @@ export function TemplatePreviewSheet({
                 type="button"
                 aria-label={`Modelo anterior: ${prev.name}`}
                 onClick={() => onNavigate(prev)}
-                className="focus-ring absolute top-1/2 -left-12 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-700 shadow ring-1 ring-black/10"
+                title={`Modelo anterior: ${prev.name}`}
+                className="focus-ring absolute top-1/2 -left-12 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-700 shadow ring-1 ring-black/10 transition hover:bg-gray-50 hover:text-ink"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -168,7 +178,8 @@ export function TemplatePreviewSheet({
                 type="button"
                 aria-label={`Próximo modelo: ${next.name}`}
                 onClick={() => onNavigate(next)}
-                className="focus-ring absolute top-1/2 -right-12 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-700 shadow ring-1 ring-black/10"
+                title={`Próximo modelo: ${next.name}`}
+                className="focus-ring absolute top-1/2 -right-12 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-gray-700 shadow ring-1 ring-black/10 transition hover:bg-gray-50 hover:text-ink"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>

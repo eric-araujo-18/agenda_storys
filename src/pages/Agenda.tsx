@@ -174,7 +174,7 @@ export function AgendaPage() {
               <button
                 type="button"
                 onClick={() => setUi({ agendaDate: todayKey() })}
-                className="focus-ring mt-0.5 inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-brand-700 active:bg-brand-50"
+                className="focus-ring mt-0.5 inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-brand-700 hover:bg-brand-50 active:bg-brand-50"
               >
                 Voltar para hoje
               </button>
@@ -252,7 +252,7 @@ export function AgendaPage() {
             <button
               type="button"
               onClick={() => setTextOpen(true)}
-              className="focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3 text-xs font-bold text-brand-700 ring-1 ring-brand-100 active:bg-brand-100"
+              className="focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3 text-xs font-bold text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100 active:bg-brand-100"
             >
               <MessageCircle className="h-3.5 w-3.5" /> Enviar em texto
             </button>
@@ -266,7 +266,7 @@ export function AgendaPage() {
           <p className="min-w-0 flex-1 leading-snug">
             Toque em um horário para marcá-lo como <b>ocupado</b>. Toque de novo para liberar.
           </p>
-          <button type="button" onClick={markTipSeen} className="focus-ring -my-1 h-8 shrink-0 rounded-lg px-2.5 text-xs font-bold text-brand-700 active:bg-brand-100">
+          <button type="button" onClick={markTipSeen} className="focus-ring -my-1 h-8 shrink-0 rounded-lg px-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100 active:bg-brand-100">
             Entendi
           </button>
         </div>
@@ -317,7 +317,7 @@ export function AgendaPage() {
                 aria-label="Limpar seleção"
                 disabled={!selected.size}
                 onClick={() => setSelected(new Set())}
-                className="flex h-9 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-white/80 active:bg-white/10 disabled:opacity-40"
+                className="flex h-9 shrink-0 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-white/80 hover:bg-white/10 active:bg-white/10 disabled:opacity-40"
               >
                 <X className="h-4 w-4" /> Limpar
               </button>
@@ -427,7 +427,7 @@ function BatchButton({ children, icon, onClick, disabled }: { children: string; 
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className="flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-white/10 px-1 text-xs font-semibold active:bg-white/20 disabled:opacity-40"
+      className="flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl bg-white/10 px-1 text-xs font-semibold hover:bg-white/20 active:bg-white/20 disabled:opacity-40"
     >
       {icon}
       {children}
@@ -440,7 +440,7 @@ function MenuItem({ icon, label, hint, onClick }: { icon: React.ReactNode; label
     <button
       type="button"
       onClick={onClick}
-      className="focus-ring flex min-h-14 items-center gap-3 rounded-2xl bg-gray-50 px-4 py-2.5 text-left active:bg-gray-100"
+      className="focus-ring flex min-h-14 items-center gap-3 rounded-2xl bg-gray-50 px-4 py-2.5 text-left hover:bg-gray-100 active:bg-gray-100"
     >
       {icon}
       <span>

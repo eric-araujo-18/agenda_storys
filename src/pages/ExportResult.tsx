@@ -99,7 +99,7 @@ export default function ExportResultPage() {
     <div className="fixed inset-0 flex flex-col bg-[#120f1f] text-white">
       <header className="pt-safe shrink-0">
         <div className="flex h-14 items-center gap-1 px-1.5">
-          <IconButton label="Voltar ao editor" className="text-white active:bg-white/10" onClick={() => navigate(`/editor/${id}`, { replace: true })}>
+          <IconButton label="Voltar ao editor" className="text-white hover:bg-white/10 active:bg-white/10" onClick={() => navigate(`/editor/${id}`, { replace: true })}>
             <ArrowLeft className="h-5 w-5" />
           </IconButton>
           <div className="min-w-0 flex-1">
@@ -180,7 +180,7 @@ export default function ExportResultPage() {
           <Button
             block
             variant="ghost"
-            className="whitespace-nowrap text-white ring-1 ring-white/15 active:bg-white/10"
+            className="whitespace-nowrap text-white ring-1 ring-white/15 hover:bg-white/10 active:bg-white/10"
             disabled={!project}
             icon={<MessageCircle className="h-5 w-5" />}
             onClick={() => setTextOpen(true)}
@@ -189,13 +189,13 @@ export default function ExportResultPage() {
           </Button>
           {multi && images && (
             <div className="grid grid-cols-2 gap-2">
-              <Button size="sm" variant="ghost" className="whitespace-nowrap text-white active:bg-white/10" disabled={busy} onClick={() => current && share([current])}>
+              <Button size="sm" variant="ghost" className="whitespace-nowrap text-white hover:bg-white/10 active:bg-white/10" disabled={busy} onClick={() => current && share([current])}>
                 Compartilhar só esta
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
-                className="whitespace-nowrap text-white active:bg-white/10"
+                className="whitespace-nowrap text-white hover:bg-white/10 active:bg-white/10"
                 disabled={busy}
                 icon={<FileArchive className="h-4 w-4" />}
                 onClick={async () => {
@@ -224,10 +224,10 @@ export default function ExportResultPage() {
             />
           </div>
           <div className="grid grid-cols-2 gap-2 pt-1">
-            <Button variant="ghost" className="px-2 text-sm whitespace-nowrap text-white ring-1 ring-white/15 active:bg-white/10" icon={<Pencil className="hidden h-4 w-4 min-[400px]:block" />} onClick={() => navigate(`/editor/${id}`, { replace: true })}>
+            <Button variant="ghost" className="px-2 text-sm whitespace-nowrap text-white ring-1 ring-white/15 hover:bg-white/10 active:bg-white/10" icon={<Pencil className="hidden h-4 w-4 min-[400px]:block" />} onClick={() => navigate(`/editor/${id}`, { replace: true })}>
               Editar novamente
             </Button>
-            <Button variant="ghost" className="px-2 text-sm whitespace-nowrap text-white ring-1 ring-white/15 active:bg-white/10" icon={<Plus className="hidden h-4 w-4 min-[400px]:block" />} onClick={() => navigate('/criar')}>
+            <Button variant="ghost" className="px-2 text-sm whitespace-nowrap text-white ring-1 ring-white/15 hover:bg-white/10 active:bg-white/10" icon={<Plus className="hidden h-4 w-4 min-[400px]:block" />} onClick={() => navigate('/criar')}>
               Criar novo Story
             </Button>
           </div>

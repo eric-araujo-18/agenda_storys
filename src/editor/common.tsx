@@ -30,24 +30,25 @@ export function Tabs({ tabs, value, onChange }: { tabs: Array<{ id: string; labe
   }, [value]);
   return (
     <div ref={box}>
-    <HScroll role="tablist" wrapperClassName="-mx-4 border-b border-black/5" className="gap-1 px-3">
-      {tabs.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          role="tab"
-          aria-selected={t.id === value}
-          onClick={() => onChange(t.id)}
-          className={cx(
-            'relative h-11 shrink-0 px-3 text-sm font-semibold whitespace-nowrap transition',
-            t.id === value ? 'text-brand-700' : 'text-gray-500',
-          )}
-        >
-          {t.label}
-          {t.id === value && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-600" />}
-        </button>
-      ))}
-    </HScroll>
+      {/* No celular: faixa com rolagem lateral. No computador: todas as abas à vista, quebrando linha (nada escondido atrás da seta). */}
+      <HScroll role="tablist" wrapLg wrapperClassName="-mx-4 border-b border-black/5" className="gap-1 px-3 lg:gap-1.5 lg:px-4 lg:py-2.5">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={t.id === value}
+            onClick={() => onChange(t.id)}
+            className={cx(
+              'relative h-11 shrink-0 px-3 text-sm font-semibold whitespace-nowrap transition lg:h-8 lg:rounded-full',
+              t.id === value ? 'text-brand-700 lg:bg-brand-100' : 'text-gray-500 hover:text-ink lg:hover:bg-gray-100',
+            )}
+          >
+            {t.label}
+            {t.id === value && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-brand-600 lg:hidden" />}
+          </button>
+        ))}
+      </HScroll>
     </div>
   );
 }
@@ -82,7 +83,11 @@ export function ToolButton({
       aria-pressed={active}
       className={cx(
         'focus-ring flex min-h-16 flex-col items-center justify-start gap-1 rounded-2xl px-1.5 pt-3 pb-2 text-center text-[11px] font-semibold transition disabled:opacity-35',
-        active ? 'bg-brand-100 text-brand-800' : danger ? 'bg-red-50 text-red-700' : 'bg-gray-50 text-gray-700 active:bg-gray-100',
+        active
+          ? 'bg-brand-100 text-brand-800'
+          : danger
+            ? 'bg-red-50 text-red-700 hover:bg-red-100'
+            : 'bg-gray-50 text-gray-700 hover:bg-gray-100 active:bg-gray-200',
       )}
     >
       {icon}
@@ -156,7 +161,8 @@ export function ArrangeTab({ el }: { el: StoryElement }) {
           type="button"
           aria-label="Zerar rotação"
           onClick={() => set({ rotation: 0 })}
-          className="focus-ring mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-gray-50 active:bg-gray-100"
+          title="Zerar rotação"
+          className="focus-ring mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-gray-50 hover:bg-gray-100 active:bg-gray-200"
         >
           <RotateCcw className="h-4 w-4" />
         </button>

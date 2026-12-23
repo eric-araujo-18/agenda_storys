@@ -77,7 +77,7 @@ export function PeriodControls() {
           {p.end >= todayKey() && (
             <button
               type="button"
-              className="h-8 rounded-lg bg-white px-2.5 font-semibold ring-1 ring-amber-300 active:bg-amber-100"
+              className="h-8 rounded-lg bg-white px-2.5 font-semibold ring-1 ring-amber-300 hover:bg-amber-100 active:bg-amber-100"
               onClick={() => setPeriod({ ...p, start: todayKey() })}
             >
               Começar hoje
@@ -157,9 +157,10 @@ export function DaysControls() {
   };
   return (
     <div className="space-y-4">
-      <div>
+      {/* @container: três colunas só quando o painel tem largura para "Dom 27/12" (no PC de 1024 px ele é estreito) */}
+      <div className="@container">
         <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Dias exibidos na arte</p>
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-1.5 @sm:grid-cols-3">
           {model.periodDays.map((d) => {
             const on = !excluded.has(d.date);
             return (
@@ -175,8 +176,8 @@ export function DaysControls() {
                   }))
                 }
                 className={cx(
-                  'flex h-12 items-center gap-2 rounded-xl px-3 text-left text-sm ring-1',
-                  on ? 'bg-brand-50 ring-brand-300' : 'bg-white text-gray-400 ring-black/10',
+                  'flex h-12 min-w-0 items-center gap-2 rounded-xl px-3 text-left text-sm ring-1 transition',
+                  on ? 'bg-brand-50 ring-brand-300 hover:bg-brand-100' : 'bg-white text-gray-400 ring-black/10 hover:bg-gray-50',
                 )}
               >
                 <span className={cx('h-4 w-4 shrink-0 rounded ring-2', on ? 'bg-brand-600 ring-brand-600' : 'ring-gray-300')} />

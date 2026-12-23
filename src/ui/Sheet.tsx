@@ -82,13 +82,14 @@ export function Sheet({
               type="button"
               aria-label="Fechar"
               onClick={onClose}
-              className="focus-ring -mr-2 flex h-10 w-10 items-center justify-center rounded-full active:bg-black/5"
+              className="focus-ring -mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition hover:bg-black/5 active:bg-black/10"
             >
               <X className="h-5 w-5" />
             </button>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
+        {/* pt-1: o contorno (anel) do primeiro botão da lista não fica cortado pela borda da rolagem */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-4">{children}</div>
         {footer && <div className="border-t border-black/5 px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">{footer}</div>}
       </div>
     </div>,

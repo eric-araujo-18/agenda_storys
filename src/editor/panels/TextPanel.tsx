@@ -35,7 +35,7 @@ export function TokenButtons({ onInsert, keepFocus }: { onInsert: (token: string
           // keepFocus: o campo de texto continua com o foco (no celular, o teclado não fecha e reabre)
           onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
           onClick={() => onInsert(t.token)}
-          className="h-8 shrink-0 rounded-full bg-brand-50 px-3 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 active:bg-brand-100"
+          className="h-8 shrink-0 rounded-full bg-brand-50 px-3 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 hover:bg-brand-100 active:bg-brand-100"
         >
           + {t.label}
         </button>
@@ -73,7 +73,7 @@ export function TextPanel({ el }: { el: TextElement }) {
                   type="button"
                   aria-label="Editar em tela cheia"
                   onClick={() => editText(el.id)}
-                  className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 active:bg-black/5"
+                  className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-black/5 active:bg-black/5"
                 >
                   <Maximize2 className="h-4 w-4" />
                 </button>
@@ -85,7 +85,7 @@ export function TextPanel({ el }: { el: TextElement }) {
                 aria-label="Conteúdo do texto"
                 aria-haspopup="dialog"
                 onClick={() => editText(el.id)}
-                className="focus-ring flex w-full items-start gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-black/10 active:bg-gray-50"
+                className="focus-ring flex w-full items-start gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-black/10 hover:bg-gray-50 active:bg-gray-50"
               >
                 <span className={cx('line-clamp-3 min-w-0 flex-1 text-[16px] break-words whitespace-pre-line', !el.text && 'text-gray-400')}>
                   {el.text || 'Toque para escrever'}
@@ -118,7 +118,7 @@ export function TextPanel({ el }: { el: TextElement }) {
                       key={t}
                       type="button"
                       onClick={() => set({ text: t })}
-                      className="h-9 rounded-full bg-gray-50 px-3 text-xs font-bold ring-1 ring-black/10 active:bg-gray-100"
+                      className="h-9 rounded-full bg-gray-50 px-3 text-xs font-bold ring-1 ring-black/10 hover:bg-gray-100 active:bg-gray-100"
                     >
                       {t}
                     </button>

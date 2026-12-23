@@ -96,8 +96,7 @@ function OpenTextEditor({ el, desktop }: { el: TextElement; desktop: boolean }) 
           </Button>
         }
       >
-        {/* respiro para a borda de foco do campo não ser cortada pela rolagem da janela */}
-        <div className="pt-1">{body}</div>
+        {body}
         <p className="mt-2 text-xs text-gray-500">Campos como {'{periodo}'} e {'{instagram}'} são preenchidos com seus dados reais na arte.</p>
       </Sheet>
     );

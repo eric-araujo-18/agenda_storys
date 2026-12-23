@@ -435,7 +435,7 @@ function CanvasArea({ onPreview }: { onPreview: () => void }) {
             <IconButton label="Diminuir zoom" className="h-8 w-8" disabled={s.zoom <= 1} onClick={() => s.setView(Math.max(1, s.zoom / 1.25), s.zoom / 1.25 <= 1 ? { x: 0, y: 0 } : s.pan)}>
               <Minus className="h-4 w-4" />
             </IconButton>
-            <button type="button" className="focus-ring h-8 min-w-11 rounded-full text-xs font-bold tabular-nums" onClick={() => s.setView(1, { x: 0, y: 0 })} aria-label="Ajustar à tela">
+            <button type="button" className="focus-ring h-8 min-w-11 rounded-full text-xs font-bold tabular-nums hover:bg-black/5" onClick={() => s.setView(1, { x: 0, y: 0 })} aria-label="Ajustar à tela" title="Ajustar à tela">
               {Math.round(s.zoom * 100)}%
             </button>
             <IconButton label="Aumentar zoom" className="h-8 w-8" disabled={s.zoom >= 6} onClick={() => s.setView(Math.min(6, s.zoom * 1.25), s.pan)}>
@@ -621,7 +621,7 @@ function BarButton({ label, aria, icon, onClick, className }: { label: string; a
       aria-label={aria}
       onClick={onClick}
       className={cx(
-        'focus-ring flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold text-gray-700 active:bg-gray-100',
+        'focus-ring flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold text-gray-700 hover:bg-gray-100 active:bg-gray-100',
         className,
       )}
     >
@@ -642,7 +642,7 @@ function MobileToolStrip({ issues, tool, selectedId, project }: { issues: Issue[
             type="button"
             onClick={() => activateTool(t.id)}
             aria-pressed={isToolActive(t.id, tool, selectedId, project)}
-            className="focus-ring relative flex h-16 w-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold text-gray-700 active:bg-gray-100"
+            className="focus-ring relative flex h-16 w-[68px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-semibold text-gray-700 hover:bg-gray-100 active:bg-gray-100"
           >
             {t.icon}
             {t.label}
@@ -680,7 +680,7 @@ function FirstUseTip() {
       <p className="min-w-0 flex-1 text-[13px] leading-snug">
         <b>Arraste</b> para mover e <b>toque</b> para ver as opções e escrever. Use <b>dois dedos</b> para aproximar.
       </p>
-      <button type="button" onClick={dismiss} className="focus-ring pointer-events-auto -my-1 h-9 shrink-0 rounded-xl bg-white/15 px-3 text-xs font-bold active:bg-white/25">
+      <button type="button" onClick={dismiss} className="focus-ring pointer-events-auto -my-1 h-9 shrink-0 rounded-xl bg-white/15 px-3 text-xs font-bold hover:bg-white/25 active:bg-white/25">
         Entendi
       </button>
     </div>

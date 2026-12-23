@@ -164,7 +164,7 @@ export function DashboardPage() {
             <Stat value={counts.busy} label="ocupados" tone="red" />
             <Stat value={workDays} label="dias de atendimento" tone="violet" />
           </div>
-          <div className="card mt-3 divide-y divide-black/5">
+          <div className="card mt-3 divide-y divide-black/5 overflow-hidden">
             {upcoming.length === 0 && (
               <p className="p-4 text-sm text-gray-500">Nenhum dia de atendimento configurado nas próximas semanas.</p>
             )}
@@ -178,7 +178,7 @@ export function DashboardPage() {
                     useUi.getState().set({ agendaView: 'day', agendaDate: d.date });
                     navigate('/agenda');
                   }}
-                  className="flex w-full items-center gap-3 px-4 py-3 text-left active:bg-gray-50"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 active:bg-gray-50"
                 >
                   <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-50 text-brand-700">
                     <span className="text-[10px] font-bold uppercase">{weekdayName(d.date, 'short')}</span>
@@ -219,7 +219,7 @@ export function DashboardPage() {
                     key={s.theme}
                     type="button"
                     onClick={() => navigate('/modelos')}
-                    className="flex items-center gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-left ring-1 ring-amber-200 active:bg-amber-100"
+                    className="flex items-center gap-2 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-left ring-1 ring-amber-200 hover:bg-amber-100 active:bg-amber-100"
                   >
                     <Sparkles className="h-4 w-4 text-amber-500" />
                     <span>
@@ -253,15 +253,16 @@ export function DashboardPage() {
                     key={p.id}
                     type="button"
                     onClick={() => navigate(`/editor/${p.id}`)}
-                    className="focus-ring w-28 shrink-0 text-left"
+                    className="focus-ring group w-28 shrink-0 rounded-2xl text-left"
                     aria-label={`Abrir ${p.name}`}
+                    title={p.name}
                   >
                     {p.lastExportAt && thumbs[p.id] ? (
                       <img src={thumbs[p.id]} alt={p.name} className="aspect-[9/16] w-full rounded-2xl object-cover shadow-sm ring-1 ring-black/5" />
                     ) : (
                       <StoryThumb project={p} alt={p.name} className="rounded-2xl shadow-sm ring-1 ring-black/5" />
                     )}
-                    <span className="mt-1 block truncate text-xs font-semibold">{p.name}</span>
+                    <span className="mt-1 line-clamp-2 text-xs leading-tight font-semibold break-words group-hover:text-brand-700">{p.name}</span>
                     <span className="block text-[11px] text-gray-500">
                       {p.lastExportAt ? (
                         <>
@@ -380,7 +381,7 @@ function SetupCard() {
             <button
               type="button"
               onClick={() => navigate(st.to)}
-              className="focus-ring flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left active:bg-gray-50"
+              className="focus-ring flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-gray-50 active:bg-gray-50"
             >
               <span
                 className={cx(
@@ -404,7 +405,7 @@ function SetupCard() {
 }
 
 /** Link de texto no título da seção, com área de toque de 40px sem mudar o layout. */
-const linkAction = 'focus-ring -my-2 -mr-1.5 flex h-10 items-center rounded-lg px-1.5 text-sm font-semibold text-brand-700 active:bg-brand-50';
+const linkAction = 'focus-ring -my-2 -mr-1.5 flex h-10 items-center rounded-lg px-1.5 text-sm font-semibold text-brand-700 hover:bg-brand-50 active:bg-brand-50';
 
 function Stat({ value, label, tone }: { value: number; label: string; tone: 'green' | 'red' | 'violet' }) {
   return (
@@ -424,7 +425,7 @@ function Stat({ value, label, tone }: { value: number; label: string; tone: 'gre
 
 function Shortcut({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="card focus-ring flex flex-col items-start gap-2.5 p-3.5 text-left active:bg-gray-50">
+    <button type="button" onClick={onClick} className="card focus-ring flex flex-col items-start gap-2.5 p-3.5 text-left hover:bg-gray-50 active:bg-gray-50">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">{icon}</span>
       <span className="min-w-0 text-sm leading-tight font-semibold">{label}</span>
     </button>

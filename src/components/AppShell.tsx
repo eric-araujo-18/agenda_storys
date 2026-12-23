@@ -112,7 +112,7 @@ export function AppShell() {
                 aria-label="Identidade visual"
                 title="Identidade visual"
                 onClick={() => navigate('/identidade')}
-                className="focus-ring flex h-10 w-10 items-center justify-center rounded-full text-gray-600 active:bg-black/5 lg:hidden"
+                className="focus-ring flex h-10 w-10 items-center justify-center rounded-full text-gray-600 hover:bg-black/5 active:bg-black/5 lg:hidden"
               >
                 <Palette className="h-5 w-5" />
               </button>
@@ -121,7 +121,7 @@ export function AppShell() {
                 aria-label="Configurações"
                 title="Configurações"
                 onClick={() => navigate('/configuracoes')}
-                className="focus-ring flex h-10 w-10 items-center justify-center rounded-full text-gray-600 active:bg-black/5 lg:hidden"
+                className="focus-ring flex h-10 w-10 items-center justify-center rounded-full text-gray-600 hover:bg-black/5 active:bg-black/5 lg:hidden"
               >
                 <Settings className="h-5 w-5" />
               </button>

@@ -33,7 +33,7 @@ export function Toasts() {
           {t.action && (
             <button
               type="button"
-              className="shrink-0 rounded-lg px-2 py-1 font-bold text-brand-700 active:bg-brand-50"
+              className="shrink-0 rounded-lg px-2 py-1 font-bold text-brand-700 hover:bg-brand-50 active:bg-brand-50"
               onClick={() => {
                 t.action!.run();
                 dismiss(t.id);

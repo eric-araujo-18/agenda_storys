@@ -70,12 +70,13 @@ function BgSwatch({ bg, label, active, onClick }: { bg: Background; label: strin
       onClick={onClick}
       aria-label={`Fundo ${label}`}
       aria-pressed={active}
-      className={cx('focus-ring block w-full text-left', active && 'rounded-xl ring-2 ring-brand-600 ring-offset-2')}
+      title={label}
+      className={cx('focus-ring group block w-full rounded-xl text-left', active && 'ring-2 ring-brand-600 ring-offset-2')}
     >
-      <span className="block aspect-[9/16] overflow-hidden rounded-xl bg-gray-100 ring-1 ring-black/10">
+      <span className="block aspect-[9/16] overflow-hidden rounded-xl bg-gray-100 ring-1 ring-black/10 transition group-hover:ring-brand-300">
         {url ? <img src={url} alt="" className="h-full w-full object-cover" /> : <span className="block h-full w-full animate-pulse bg-gray-200" />}
       </span>
-      <span className="mt-1 block truncate text-[11px] font-semibold text-gray-600">{label}</span>
+      <span className="mt-1 line-clamp-2 text-[11px] leading-tight font-semibold break-words text-gray-600">{label}</span>
     </button>
   );
 }

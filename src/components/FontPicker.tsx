@@ -51,12 +51,13 @@ export function FontPicker({
                     onClick={() => onChange(f.family)}
                     className={cx(
                       'focus-ring relative flex min-h-14 min-w-0 flex-col justify-center gap-0.5 rounded-xl px-3 py-2 text-left ring-1 transition',
-                      on ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-black/10 active:bg-gray-50',
+                      on ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-black/10 hover:bg-gray-50 active:bg-gray-100',
                     )}
                     style={{ fontFamily: cssFamily(f.family) }}
                   >
                     <span className={cx('block truncate text-[19px] leading-tight', on && 'pr-5')}>{f.label}</span>
-                    {sample && <span className="block truncate text-[13px] leading-tight text-gray-500">{sample}</span>}
+                    {/* o exemplo quebra linha em vez de ser cortado em telas estreitas */}
+                    {sample && <span className="line-clamp-2 text-[13px] leading-tight break-words text-gray-500">{sample}</span>}
                     {on && (
                       <span className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-600 text-white">
                         <Check className="h-3.5 w-3.5" strokeWidth={3} />

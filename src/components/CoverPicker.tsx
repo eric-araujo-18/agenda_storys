@@ -92,7 +92,7 @@ export function CoverPicker({
           onClick={open}
           disabled={busy}
           className={cx(
-            'focus-ring flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/60 text-left transition active:bg-brand-50',
+            'focus-ring flex w-full items-center gap-3 rounded-2xl border-2 border-dashed border-brand-200 bg-brand-50/60 text-left transition hover:bg-brand-50 active:bg-brand-50',
             compact ? 'px-3 py-2' : 'px-4 py-3',
           )}
         >

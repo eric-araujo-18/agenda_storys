@@ -55,7 +55,7 @@ export function SlotChip({
       data-status={slot.status}
       data-time={slot.time}
       className={cx(
-        'focus-ring relative flex items-center justify-center gap-1.5 rounded-xl font-bold tabular-nums ring-1 transition active:scale-[0.97]',
+        'focus-ring relative flex min-w-0 items-center justify-center gap-1.5 rounded-xl font-bold tabular-nums ring-1 transition hover:brightness-95 active:scale-[0.97]',
         large ? 'h-14 text-base' : 'h-11 text-[14px]',
         selected ? 'bg-selected/90 text-ink ring-2 ring-yellow-500' : CHIP[slot.status],
       )}
@@ -88,7 +88,9 @@ export function DayCard({
   const c = countStatuses([day]);
   const isToday = day.date === todayKey();
   return (
-    <section className="card p-3.5" aria-label={`${weekdayName(day.date)}, ${formatDayMonth(day.date)}`}>
+    // @container: as colunas dos horários seguem a largura do cartão, não a da tela (no painel estreito do
+    // editor, num PC de 1024 px, seis colunas espremiam os horários para fora dos botões).
+    <section className="card @container p-3.5" aria-label={`${weekdayName(day.date)}, ${formatDayMonth(day.date)}`}>
       <div className="mb-2.5 flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -115,7 +117,8 @@ export function DayCard({
             type="button"
             onClick={onMenu}
             aria-label={`Opções de ${weekdayName(day.date)}`}
-            className="focus-ring flex h-10 w-10 items-center justify-center rounded-full text-gray-500 active:bg-black/5"
+            title={`Opções de ${weekdayName(day.date)}`}
+            className="focus-ring flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-gray-500 hover:bg-black/5 hover:text-ink active:bg-black/10"
           >
             <MoreHorizontal className="h-5 w-5" />
           </button>
@@ -128,7 +131,7 @@ export function DayCard({
       ) : !day.working ? (
         <div className="rounded-xl bg-gray-50 px-3 py-3 text-sm text-gray-500">Sem atendimento neste dia</div>
       ) : (
-        <div className={cx('grid gap-2', large ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-4 sm:grid-cols-6')}>
+        <div className={cx('grid gap-2', large ? 'grid-cols-2 @md:grid-cols-3' : 'grid-cols-4 @sm:grid-cols-6')}>
           {day.slots.map((s) => (
             <SlotChip
               key={s.time}

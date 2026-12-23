@@ -238,7 +238,7 @@ function VisualOption({
       onClick={onClick}
       className={cx(
         'focus-ring flex min-w-0 flex-col items-center gap-1 rounded-xl px-1.5 pt-2.5 pb-2 text-center ring-1 transition',
-        active ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-black/10 active:bg-gray-50',
+        active ? 'bg-brand-50 ring-2 ring-brand-500' : 'bg-white ring-black/10 hover:bg-gray-50 active:bg-gray-50',
       )}
     >
       <span className="flex h-11 w-full items-center justify-center" aria-hidden="true">

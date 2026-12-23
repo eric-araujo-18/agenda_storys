@@ -74,7 +74,7 @@ export function TextToolPanel() {
         <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Títulos sugeridos</p>
         <div className="flex flex-wrap gap-1.5">
           {suggestTitles(project.period, countStatuses(model.periodDays)).map((t) => (
-            <button key={t} type="button" onClick={() => add(t, { fontSize: 84, role: 'title', name: 'Título', fitHeight: 110 })} className="h-10 rounded-full bg-gray-50 px-3.5 text-xs font-bold ring-1 ring-black/10 active:bg-gray-100">
+            <button key={t} type="button" onClick={() => add(t, { fontSize: 84, role: 'title', name: 'Título', fitHeight: 110 })} className="h-10 rounded-full bg-gray-50 px-3.5 text-xs font-bold ring-1 ring-black/10 transition hover:bg-gray-100 active:bg-gray-200">
               {t}
             </button>
           ))}
@@ -84,7 +84,7 @@ export function TextToolPanel() {
         <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Chamadas</p>
         <div className="flex flex-wrap gap-1.5">
           {['Confira os horários disponíveis!', ...CTA_PRESETS].map((t) => (
-            <button key={t} type="button" onClick={() => add(t, { fontSize: 40, role: 'cta', name: 'Chamada', bold: true })} className="h-10 rounded-full bg-gray-50 px-3.5 text-xs font-semibold ring-1 ring-black/10 active:bg-gray-100">
+            <button key={t} type="button" onClick={() => add(t, { fontSize: 40, role: 'cta', name: 'Chamada', bold: true })} className="h-10 rounded-full bg-gray-50 px-3.5 text-xs font-semibold ring-1 ring-black/10 transition hover:bg-gray-100 active:bg-gray-200">
               {t}
             </button>
           ))}
@@ -108,6 +108,9 @@ export function TextToolPanel() {
 export function ImageToolPanel() {
   const { project } = useEditorContext();
   const addElement = useEditor((s) => s.addElement);
+  const updateElement = useEditor((s) => s.updateElement);
+  const select = useEditor((s) => s.select);
+  const calendar = project.design.elements.find((e) => e.type === 'calendar');
   const brand = useEditorContext().brand;
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -151,7 +154,22 @@ export function ImageToolPanel() {
             addElement(createImage(BRAND_LOGO, Math.round(a >= 1 ? 160 : 160 * a), Math.round(h), { role: 'logo', name: 'Logomarca', ...spot() }));
           }}
         />
-        <ToolButton icon={<CalendarDays className="h-6 w-6" />} label="Agenda" disabled={project.design.elements.some((e) => e.type === 'calendar')} onClick={() => addElement(createCalendar())} />
+        <ToolButton
+          icon={<CalendarDays className="h-6 w-6" />}
+          label={calendar ? 'Editar agenda' : 'Agenda'}
+          onClick={() => {
+            // A arte tem uma agenda só: se ela já existe, o botão leva até ela (e a mostra, se estava oculta).
+            if (!calendar) {
+              addElement(createCalendar());
+              return;
+            }
+            if (calendar.hidden) {
+              updateElement(calendar.id, { hidden: false });
+              toast('A agenda voltou a aparecer na arte', 'info');
+            }
+            select(calendar.id);
+          }}
+        />
       </div>
       <div>
         <p className="mb-1.5 text-[13px] font-semibold text-gray-600">Formas</p>
@@ -275,7 +293,7 @@ export function LayersPanel() {
               key={el.id}
               className={cx('flex items-center gap-1 rounded-xl pl-3 ring-1', selectedId === el.id ? 'bg-brand-50 ring-brand-300' : 'bg-white ring-black/5')}
             >
-              <button type="button" onClick={() => select(el.id)} className="min-w-0 flex-1 py-2.5 text-left">
+              <button type="button" onClick={() => select(el.id)} className="min-w-0 flex-1 py-2.5 text-left hover:text-brand-700">
                 <span className="block truncate text-sm font-semibold">{elementLabel(el)}</span>
                 <span className="block truncate text-[11px] text-gray-500">
                   {el.type === 'text' ? 'Texto' : el.type === 'image' ? 'Imagem' : el.type === 'calendar' ? 'Agenda' : 'Forma'}
@@ -298,7 +316,7 @@ export function LayersPanel() {
           );
         })}
         <li className={cx('flex items-center rounded-xl px-3 ring-1', selectedId === BACKGROUND_ID ? 'bg-brand-50 ring-brand-300' : 'bg-gray-50 ring-black/5')}>
-          <button type="button" onClick={() => select(BACKGROUND_ID)} className="flex-1 py-2.5 text-left text-sm font-semibold">
+          <button type="button" onClick={() => select(BACKGROUND_ID)} className="flex-1 py-2.5 text-left text-sm font-semibold hover:text-brand-700">
             Fundo
           </button>
         </li>
@@ -309,7 +327,7 @@ export function LayersPanel() {
 
 function IconToggle({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex h-10 w-9 items-center justify-center rounded-lg active:bg-black/5">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex h-10 w-9 shrink-0 items-center justify-center rounded-lg hover:bg-black/5 active:bg-black/10">
       {children}
     </button>
   );

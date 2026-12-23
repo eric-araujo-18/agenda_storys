@@ -728,6 +728,25 @@ export function EditStage(props: EditStageProps) {
 
   const overlayRef = useRef<Konva.Group>(null);
 
+  /* --------------------------- cursor do mouse --------------------------- */
+  // No computador o cursor mostra o que dá para fazer: mover um elemento, clicar no fundo ou
+  // arrastar a arte ampliada. As alças de redimensionar/girar trocam o cursor sozinhas (Transformer).
+  const setCursor = (c: string) => {
+    const box = stageRef.current?.container();
+    if (box && box.style.cursor !== c) box.style.cursor = c;
+  };
+  const onMouseMove = (e: KonvaEventObject<MouseEvent>) => {
+    if (Konva.isDragging()) return; // durante o arraste, mantém o cursor de quando começou
+    const t = e.target;
+    const node = t.findAncestor('.element', true);
+    if (node) setCursor(findEl(node.id())?.locked ? 'pointer' : 'move');
+    else if (t.hasName('background')) setCursor(zoom > 1.001 ? 'grab' : 'pointer');
+    else setCursor('default');
+  };
+
+  const onViewDragStart = (e: KonvaEventObject<DragEvent>) => {
+    if (isView(e.target)) setCursor('grabbing');
+  };
   const onViewDragMove = (e: KonvaEventObject<DragEvent>) => {
     const view = viewRef.current;
     if (!view || !isView(e.target)) return;
@@ -737,6 +756,7 @@ export function EditStage(props: EditStageProps) {
   const onViewDragEnd = (e: KonvaEventObject<DragEvent>) => {
     const view = viewRef.current;
     if (!view || !isView(e.target)) return;
+    setCursor('grab');
     props.onViewChange(zoom, { x: view.x() - baseX, y: view.y() - baseY });
   };
 
@@ -779,6 +799,7 @@ export function EditStage(props: EditStageProps) {
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onWheel={onWheel}
+      onMouseMove={onMouseMove}
       style={{ touchAction: 'none' }}
     >
       <Layer>
@@ -796,6 +817,7 @@ export function EditStage(props: EditStageProps) {
           scaleX={scale}
           scaleY={scale}
           draggable={zoom > 1.001}
+          onDragStart={onViewDragStart}
           onDragMove={onViewDragMove}
           onDragEnd={onViewDragEnd}
         >
