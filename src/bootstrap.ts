@@ -3,7 +3,7 @@
  * visual, configurações e projetos), registra o service worker e liga os
  * avisos de conexão.
  */
-import { registerSW } from 'virtual:pwa-register';
+import { setupAppUpdates } from './appUpdate';
 import { useAgenda } from './store/agenda';
 import { useBrand } from './store/brand';
 import { useSettings } from './store/settings';
@@ -69,10 +69,5 @@ export async function bootstrap() {
     toast('Agenda Story instalado na tela inicial!', 'success');
   });
 
-  if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    registerSW({
-      immediate: true,
-      onOfflineReady: () => toast('Pronto para usar sem internet', 'success'),
-    });
-  }
+  setupAppUpdates();
 }

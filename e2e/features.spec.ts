@@ -53,4 +53,13 @@ test.describe('Facilidades', () => {
     expect(copy.design.elements.map((e) => e.type)).toEqual(src.design.elements.map((e) => e.type));
     expect((await readProjects(page)).length).toBe(2);
   });
+
+  test('configurações mostram a versão em uso e procuram atualização', async ({ page }) => {
+    await page.goto('./#/configuracoes');
+    await expect(page.getByText(/^Versão de \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/)).toBeVisible();
+    // o app instalado (service worker) já está ativo: sem versão nova publicada, avisa isso
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+    await page.getByRole('button', { name: 'Procurar atualização' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Você já está com a versão mais nova.' })).toBeVisible();
+  });
 });

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, HardDrive, Share, Smartphone, Trash2, Upload } from 'lucide-react';
+import { Download, HardDrive, RefreshCw, Share, Smartphone, Trash2, Upload } from 'lucide-react';
+import { checkForUpdate } from '../appUpdate';
+import { versionLabel } from '../lib/appVersion';
 import { useSettings } from '../store/settings';
 import { useAgenda, getAgendaData } from '../store/agenda';
 import { useBrand } from '../store/brand';
@@ -12,7 +14,7 @@ import { downloadBlob } from '../engine/export';
 import { emptyAgenda, type AgendaData } from '../lib/schedule';
 import { EMPTY_BRAND, type Brand } from '../lib/brand';
 import { todayKey } from '../lib/dates';
-import { Button, Field, SectionTitle, Segmented, Slider, Toggle, TwoLineLabel, inputClass } from '../ui/controls';
+import { Button, Field, SectionTitle, Segmented, Slider, Toggle, TwoLineLabel, cx, inputClass } from '../ui/controls';
 import { ConfirmDialog } from '../ui/Sheet';
 
 const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -25,6 +27,15 @@ export function SettingsPage() {
   const installEvent = useUi((x) => x.installEvent);
   const fileRef = useRef<HTMLInputElement>(null);
   const [usage, setUsage] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const findUpdate = async () => {
+    setChecking(true);
+    const result = await checkForUpdate();
+    setChecking(false);
+    if (result === 'downloading') toast('Baixando a versão nova. O app recarrega sozinho em instantes.', 'info');
+    else if (result === 'latest') toast('Você já está com a versão mais nova.', 'success');
+    else toast('Não deu para procurar agora. Confira a internet e tente de novo.', 'error');
+  };
   const [confirmReset, setConfirmReset] = useState(false);
   const [pendingImport, setPendingImport] = useState<File | null>(null);
 
@@ -155,6 +166,14 @@ export function SettingsPage() {
         <p className="mt-3 flex items-center gap-2 text-xs text-gray-500">
           <HardDrive className="h-4 w-4" /> Tudo fica salvo neste aparelho e funciona sem internet. {usage}
         </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/5 pt-3">
+          <p className="text-xs text-gray-500">
+            Versão de <span className="font-semibold text-gray-700">{versionLabel()}</span>
+          </p>
+          <Button size="sm" variant="soft" icon={<RefreshCw className={cx('h-4 w-4', checking && 'animate-spin')} />} disabled={checking} onClick={findUpdate}>
+            {checking ? 'Procurando…' : 'Procurar atualização'}
+          </Button>
+        </div>
       </section>
 
       <section className="card mt-3 p-4">

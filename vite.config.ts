@@ -6,6 +6,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: './',
+  // Mostrada em Configurações: confirma no celular qual versão está em uso.
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     tailwindcss(),
@@ -38,6 +40,10 @@ export default defineConfig({
         navigateFallback: 'index.html',
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         cleanupOutdatedCaches: true,
+        // Com injectRegister: false o plugin não liga estes dois sozinho: a versão nova ficava
+        // esperando o app ser fechado de vez para entrar. A troca de página fica com src/appUpdate.ts.
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],

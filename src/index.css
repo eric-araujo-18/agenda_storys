@@ -127,12 +127,15 @@ input[type='range']::-moz-range-thumb {
     transform: translateY(0);
   }
 }
+/* Painel de escrever (topo): entra já na tela, porque o campo recebe o foco no mesmo instante. */
 @keyframes sheet-down {
   from {
-    transform: translateY(-100%);
+    opacity: 0;
+    transform: translateY(-16px);
   }
   to {
-    transform: translateY(0);
+    opacity: 1;
+    transform: none;
   }
 }
 @keyframes fade-in {
