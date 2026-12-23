@@ -25,9 +25,9 @@ import { useEditor } from '../store';
 import { useEditorContext } from '../context';
 import { ToolButton } from '../common';
 import { BACKGROUND_ID } from '../../engine/StoryStage';
-import { createCalendar, createImage, createShape, createText, elementLabel } from '../../engine/factory';
-import { BRAND_LOGO, STORY_H, STORY_W, type StoryElement } from '../../engine/types';
-import { type Issue, applyFix } from '../../engine/checks';
+import { NEW_TEXT, createCalendar, createImage, createShape, createText, elementLabel } from '../../engine/factory';
+import { BRAND_LOGO, STORY_H, type StoryElement } from '../../engine/types';
+import { type Issue, applyFix, freeSpotFor } from '../../engine/checks';
 import { applyDesign } from '../../engine/project';
 import { isRendered } from '../../engine/model';
 import { CTA_PRESETS, suggestTitles } from '../../lib/periods';
@@ -41,19 +41,19 @@ import { TemplateCard } from '../../components/TemplatePreview';
 import { Button, Field, Toggle, cx, inputClass } from '../../ui/controls';
 import { brandLogoAspect, withBackground } from '../../components/storyActions';
 
-/** Posição livre para um novo elemento (evita empilhar no mesmo lugar). */
-function freeSpot(elements: StoryElement[], y = STORY_H / 2) {
-  let yy = y;
-  for (let i = 0; i < 8 && elements.some((e) => Math.abs(e.x - STORY_W / 2) < 20 && Math.abs(e.y - yy) < 20); i++) yy += 60;
-  return { x: STORY_W / 2, y: yy };
+/** Posição para um elemento novo: no maior espaço livre da arte (nunca em cima da agenda, se houver espaço). */
+function useFreeSpot() {
+  const { project, page, brand } = useEditorContext();
+  return () => freeSpotFor(project, page, brand);
 }
 
 export function TextToolPanel() {
   const { project, model } = useEditorContext();
   const addElement = useEditor((s) => s.addElement);
   const editText = useEditor((s) => s.editText);
+  const spot = useFreeSpot();
   const add = (text: string, patch: Partial<Parameters<typeof createText>[0]> = {}) => {
-    const el = createText({ text, ...freeSpot(project.design.elements), ...patch });
+    const el = createText({ text, ...spot(), ...patch });
     addElement(el);
     return el;
   };
@@ -64,7 +64,7 @@ export function TextToolPanel() {
         block
         icon={<Type className="h-4 w-4" />}
         onClick={() => {
-          const el = add('Seu texto', { fontSize: 64 });
+          const el = add(NEW_TEXT, { fontSize: 64 });
           editText(el.id);
         }}
       >
@@ -112,7 +112,7 @@ export function ImageToolPanel() {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const spot = () => freeSpot(project.design.elements);
+  const spot = useFreeSpot();
   return (
     <div className="space-y-4 pt-3">
       <input
@@ -166,25 +166,33 @@ export function ImageToolPanel() {
 }
 
 export function BrandToolPanel() {
-  const { project, brand } = useEditorContext();
+  const { project, page, brand } = useEditorContext();
   const addElement = useEditor((s) => s.addElement);
   const update = useEditor((s) => s.update);
   const navigate = useNavigate();
   const empty = !brand.logoAssetId && !brand.professionalName && !brand.companyName && !brand.instagram && !brand.whatsapp;
   const font = brand.font;
   const color = brand.colors.text;
-  const textEl = (text: string, y: number, patch = {}) =>
-    createText({ text, y, fontFamily: font, fill: color, fontSize: 34, bold: false, role: 'contact', name: 'Identidade', ...patch });
+  const spot = useFreeSpot();
+  const textEl = (text: string, y: number | null, patch = {}) =>
+    createText({ text, ...spot(), ...(y === null ? {} : { y }), fontFamily: font, fill: color, fontSize: 34, bold: false, role: 'contact', name: 'Identidade', ...patch });
 
   const insertBlock = async () => {
     const els: StoryElement[] = [];
     if (brand.logoAssetId) {
       const a = (await brandLogoAspect()) ?? 1;
-      els.push(createImage(BRAND_LOGO, Math.round(a >= 1 ? 160 : 160 * a), Math.round(a >= 1 ? 160 / a : 160), { role: 'logo', name: 'Logomarca', y: 300 }));
+      els.push(createImage(BRAND_LOGO, Math.round(a >= 1 ? 160 : 160 * a), Math.round(a >= 1 ? 160 / a : 160), { role: 'logo', name: 'Logomarca' }));
     }
-    if (brand.professionalName || brand.companyName) els.push(textEl(brand.companyName ? '{empresa}' : '{nome}', 1612, { fontSize: 40, bold: true, role: 'brand', name: 'Nome' }));
-    if (brand.instagram || brand.whatsapp) els.push(textEl('{instagram} • {whatsapp}', 1668));
-    update((p) => ({ ...p, design: { ...p.design, elements: [...p.design.elements, ...els] } }));
+    if (brand.professionalName || brand.companyName) els.push(textEl(brand.companyName ? '{empresa}' : '{nome}', null, { fontSize: 40, bold: true, role: 'brand', name: 'Nome' }));
+    if (brand.instagram || brand.whatsapp) els.push(textEl('{instagram} • {whatsapp}', null));
+    // Um de cada vez, cada um no maior espaço que ainda sobra (sem cobrir a agenda nem a chamada do modelo).
+    let working = project;
+    const placed = els.map((el) => {
+      const at = { ...el, ...freeSpotFor(working, page, brand) } as StoryElement;
+      working = { ...working, design: { ...working.design, elements: [...working.design.elements, at] } };
+      return at;
+    });
+    update((p) => ({ ...p, design: { ...p.design, elements: [...p.design.elements, ...placed] } }));
     toast('Identidade visual inserida', 'success');
   };
 
@@ -204,15 +212,15 @@ export function BrandToolPanel() {
       show: !!brand.logoAssetId,
       make: async () => {
         const a = (await brandLogoAspect()) ?? 1;
-        return createImage(BRAND_LOGO, Math.round(a >= 1 ? 160 : 160 * a), Math.round(a >= 1 ? 160 / a : 160), { role: 'logo', name: 'Logomarca', ...freeSpot(project.design.elements) });
+        return createImage(BRAND_LOGO, Math.round(a >= 1 ? 160 : 160 * a), Math.round(a >= 1 ? 160 / a : 160), { role: 'logo', name: 'Logomarca', ...spot() });
       },
     },
-    { label: 'Nome profissional', show: !!brand.professionalName, make: () => textEl('{nome}', STORY_H / 2, { fontSize: 44, bold: true, role: 'brand', name: 'Nome' }) },
-    { label: 'Empresa', show: !!brand.companyName, make: () => textEl('{empresa}', STORY_H / 2, { fontSize: 44, bold: true, role: 'brand', name: 'Empresa' }) },
-    { label: 'Instagram', show: !!brand.instagram, make: () => textEl('{instagram}', STORY_H / 2) },
-    { label: 'WhatsApp', show: !!brand.whatsapp, make: () => textEl('WhatsApp: {whatsapp}', STORY_H / 2) },
-    { label: 'Endereço', show: !!brand.address, make: () => textEl('{endereco}', STORY_H / 2, { fontSize: 30 }) },
-    { label: 'Informações', show: !!brand.extraInfo, make: () => textEl('{info}', STORY_H / 2, { fontSize: 30 }) },
+    { label: 'Nome profissional', show: !!brand.professionalName, make: () => textEl('{nome}', null, { fontSize: 44, bold: true, role: 'brand', name: 'Nome' }) },
+    { label: 'Empresa', show: !!brand.companyName, make: () => textEl('{empresa}', null, { fontSize: 44, bold: true, role: 'brand', name: 'Empresa' }) },
+    { label: 'Instagram', show: !!brand.instagram, make: () => textEl('{instagram}', null) },
+    { label: 'WhatsApp', show: !!brand.whatsapp, make: () => textEl('WhatsApp: {whatsapp}', null) },
+    { label: 'Endereço', show: !!brand.address, make: () => textEl('{endereco}', null, { fontSize: 30 }) },
+    { label: 'Informações', show: !!brand.extraInfo, make: () => textEl('{info}', null, { fontSize: 30 }) },
     {
       label: "Marca d'água",
       show: !!(brand.watermark || brand.instagram),

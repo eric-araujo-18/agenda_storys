@@ -308,6 +308,45 @@ export function calendarFreeSpace(
   return { top, bottom, left, right };
 }
 
+/**
+ * Centro vertical do maior espaço livre (faixa sem nada desenhado) dentro da área segura.
+ * Sem espaço livre algum, o meio da área segura.
+ */
+export function freeBandCenter(occupied: Array<{ top: number; bottom: number }>, top = SAFE_TOP, bottom = STORY_H - SAFE_BOTTOM): number {
+  const spans = occupied
+    .map((o) => ({ top: Math.max(top, o.top), bottom: Math.min(bottom, o.bottom) }))
+    .filter((o) => o.bottom > o.top)
+    .sort((a, b) => a.top - b.top);
+  let best = { top: 0, bottom: 0 };
+  let cursor = top;
+  const consider = (gapTop: number, gapBottom: number) => {
+    if (gapBottom - gapTop > best.bottom - best.top) best = { top: gapTop, bottom: gapBottom };
+  };
+  for (const s of spans) {
+    consider(cursor, s.top);
+    cursor = Math.max(cursor, s.bottom);
+  }
+  consider(cursor, bottom);
+  return Math.round(best.bottom > best.top ? (best.top + best.bottom) / 2 : (top + bottom) / 2);
+}
+
+/**
+ * Onde colocar um elemento novo: centralizado, no maior espaço livre da arte, para não
+ * cair em cima da agenda nem de outro texto.
+ */
+export function freeSpotFor(project: Project, page: PageModel, brand: Brand): { x: number; y: number } {
+  const ctx = textContextFor(project, page, brand);
+  const occupied: Array<{ top: number; bottom: number }> = [];
+  for (const el of project.design.elements) {
+    if (el.hidden || el.role === 'watermark' || el.role === 'decor' || !isRendered(el, ctx)) continue;
+    // fundos e molduras que ocupam boa parte da arte não contam como "ocupado"
+    if (el.type === 'shape' && el.width * el.height > STORY_W * STORY_H * 0.4) continue;
+    const b = elementBox(el, project, page, brand);
+    occupied.push({ top: b.y, bottom: b.y + b.height });
+  }
+  return { x: STORY_W / 2, y: freeBandCenter(occupied) };
+}
+
 /** A agenda pode crescer pelo menos um pouco no espaço livre em volta. */
 export function canGrowCalendar(project: Project, cal: CalendarElement, page: PageModel, brand: Brand): boolean {
   if (cal.rotation) return false;

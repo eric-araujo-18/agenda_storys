@@ -11,7 +11,9 @@ import {
   openTool,
   storyToScreen,
   tapStory,
+  textField,
   touchGesture,
+  typeText,
   waitSaved,
 } from './helpers';
 
@@ -42,9 +44,8 @@ test.describe('Editor', () => {
 
     // toca no título → painel de texto abre automaticamente
     await tapStory(page, title.x, title.y);
-    const box = page.getByRole('textbox', { name: 'Conteúdo do texto' });
-    await expect(box).toBeVisible();
-    await box.fill('AGENDA DE TESTE');
+    await expect(textField(page)).toBeVisible();
+    await typeText(page, 'AGENDA DE TESTE');
     await waitSaved(page, (pr) => pr.design.elements.find((e) => e.id === title.id)?.text, (t) => t === 'AGENDA DE TESTE');
 
     // o modelo já traz a logomarca (vinculada à identidade visual)
@@ -132,7 +133,7 @@ test.describe('Editor', () => {
 
     // 2) tocar de novo no texto selecionado mostra as opções, mas não abre a tela de edição
     await tapStory(page, title.x, title.y - 120);
-    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
+    await expect(textField(page)).toBeVisible();
     await expect(editSheet).toBeHidden();
 
     // 3) com o painel aberto, arrastar não muda o tamanho da arte nem abre a edição
@@ -147,7 +148,7 @@ test.describe('Editor', () => {
     expect(mid2.sheet).toBe(false);
     await waitSaved(page, titleAt, (e) => near(e.y, title.y - 40, 12), 'texto movido de novo');
     await expect(editSheet).toBeHidden();
-    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
+    await expect(textField(page)).toBeVisible();
 
     // 3b) no celular, arrastar pela ponta do texto move (as alças ficam fora do texto, não redimensiona)
     if (isMobile(page)) {
@@ -177,13 +178,62 @@ test.describe('Editor', () => {
     await expect(editSheet).toBeVisible();
   });
 
+  test('escrever texto: o campo não perde o foco a cada letra (o teclado do celular não fecha)', async ({ page }) => {
+    await createStory(page, 'Clássico');
+    await openTool(page, 'Texto');
+    await page.getByRole('button', { name: 'Adicionar texto' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Editar texto' });
+    const field = dialog.getByRole('textbox', { name: 'Texto' });
+    await expect(field).toBeFocused();
+    // o texto de exemplo vem selecionado: digitar já substitui
+    await page.keyboard.type('Promoção de Natal', { delay: 15 });
+    await expect(field).toHaveValue('Promoção de Natal');
+    await expect(field).toBeFocused();
+    // inserir um campo automático também não tira o foco do campo
+    await dialog.getByRole('button', { name: '+ Instagram' }).click();
+    await expect(field).toBeFocused();
+    await page.keyboard.type('!', { delay: 15 });
+    await expect(field).toHaveValue('Promoção de Natal{instagram}!');
+    if (isMobile(page)) {
+      // no celular a edição fica no topo da tela: o teclado ocupa a parte de baixo
+      const box = (await dialog.boundingBox())!;
+      expect(box.y).toBeLessThanOrEqual(1);
+      expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height * 0.5);
+    }
+    await dialog.getByRole('button', { name: 'Concluído' }).click();
+    await expect(dialog).toBeHidden();
+    const text = 'Promoção de Natal{instagram}!';
+    await waitSaved(page, (p) => p.design.elements.some((e) => e.text === text), (ok) => ok, 'texto novo salvo');
+
+    // o texto novo vai para um espaço livre, não para cima da agenda
+    const pr = await currentProject(page);
+    const added = pr.design.elements.find((e) => e.text === text)!;
+    const cal = pr.design.elements.find((e) => e.type === 'calendar')!;
+    expect(added.y < cal.y - cal.height / 2 || added.y > cal.y + cal.height / 2).toBe(true);
+
+    // outra janela com campo de texto: renomear projeto
+    await page.goto('./#/projetos');
+    await page.getByRole('button', { name: /^Opções de/ }).first().click();
+    await page.getByRole('button', { name: 'Renomear' }).click();
+    const rename = page.getByRole('dialog', { name: 'Renomear projeto' });
+    const name = rename.getByRole('textbox');
+    await expect(name).toBeFocused();
+    await name.press('ControlOrMeta+a');
+    await page.keyboard.type('Agenda de Natal', { delay: 15 });
+    await expect(name).toHaveValue('Agenda de Natal');
+    // a tecla Enter (OK do teclado do celular) já salva
+    await page.keyboard.press('Enter');
+    await expect(rename).toBeHidden();
+    await expect(page.getByText('Agenda de Natal').first()).toBeVisible();
+  });
+
   test('painel recolhido deixa a arte grande e mantém as ações do elemento', async ({ page }) => {
     test.skip(!isMobile(page), 'painel recolhível só existe no celular');
     await createStory(page, 'Clássico');
     const title = (await currentProject(page)).design.elements.find((e) => e.role === 'title')!;
     const canvas = page.getByTestId('editor-canvas');
     await tapStory(page, title.x, title.y);
-    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
+    await expect(textField(page)).toBeVisible();
     const small = (await canvas.boundingBox())!.height;
 
     await page.getByRole('button', { name: 'Recolher painel' }).click();
@@ -197,7 +247,7 @@ test.describe('Editor', () => {
 
     // "Opções" volta ao painel completo
     await page.getByRole('button', { name: 'Mostrar opções' }).click();
-    await expect(page.getByRole('textbox', { name: 'Conteúdo do texto' })).toBeVisible();
+    await expect(textField(page)).toBeVisible();
   });
 
   test('fundo com foto da galeria e ajustes', async ({ page }) => {

@@ -28,6 +28,9 @@ export function defaultBackground(patch: Partial<Background> = {}): Background {
   };
 }
 
+/** Texto de exemplo de um texto novo (a edição já o deixa selecionado para ser substituído). */
+export const NEW_TEXT = 'Seu texto';
+
 export function createText(patch: Partial<TextElement> = {}): TextElement {
   return {
     id: uid('txt'),
@@ -38,7 +41,7 @@ export function createText(patch: Partial<TextElement> = {}): TextElement {
     y: STORY_H / 2,
     rotation: 0,
     opacity: 1,
-    text: 'Seu texto',
+    text: NEW_TEXT,
     width: 880,
     fontFamily: 'Montserrat',
     fontSize: 64,

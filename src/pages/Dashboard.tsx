@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarCog, Check, ChevronRight, Download, Palette, Plus, Sparkles, Star } from 'lucide-react';
+import { ArrowRight, CalendarCog, Check, ChevronRight, Download, MessageCircle, Palette, Plus, Sparkles, Star } from 'lucide-react';
 import { addDays, formatDayMonth, formatHuman, todayKey, weekdayName } from '../lib/dates';
-import { THEME_LABELS, defaultStoryPeriod, suggestThemes } from '../lib/periods';
+import { THEME_LABELS, defaultStoryPeriod, describePeriod, suggestThemes } from '../lib/periods';
 import { countStatuses, getDayInfo, getDays } from '../lib/schedule';
 import { useAgendaData } from '../store/agenda';
 import { useBrand } from '../store/brand';
@@ -12,7 +12,9 @@ import { useUi } from '../store/ui';
 import { findTemplate } from '../templates/builtin';
 import { StoryThumb } from '../components/Thumb';
 import { TemplateCard, TemplatePreviewSheet } from '../components/TemplatePreview';
-import { createStory } from '../components/storyActions';
+import { createStory, repeatStory } from '../components/storyActions';
+import { repeatPeriod } from '../engine/project';
+import { AvailabilityTextSheet } from '../components/AvailabilityTextSheet';
 import { Button, SectionTitle, cx, inputClass, mx } from '../ui/controls';
 import { HScroll } from '../ui/HScroll';
 import { DEFAULT_DISPLAY } from '../engine/types';
@@ -39,6 +41,7 @@ export function DashboardPage() {
   const installEvent = useUi((s) => s.installEvent);
   const [nameDraft, setNameDraft] = useState('');
   const [preview, setPreview] = useState<{ id: string; name: string } | null>(null);
+  const [textOpen, setTextOpen] = useState(false);
 
   const today = todayKey();
   const next7 = useMemo(() => getDays(agenda, today, addDays(today, 6)), [agenda, today]);
@@ -54,6 +57,9 @@ export function DashboardPage() {
   }, [agenda, today]);
   const recent = useMemo(() => sortedProjects(projects).slice(0, 8), [projects]);
   const exported = recent.filter((p) => p.lastExportAt);
+  // A última arte já passou (ex.: nova semana): sugere repeti-la com as datas novas.
+  const last = recent[0];
+  const repeatTo = last && last.period.end < today ? repeatPeriod(last.period, today) : null;
   const suggestions = useMemo(() => suggestThemes(today).slice(0, 3), [today]);
   const period = useMemo(() => defaultStoryPeriod(today), [today]);
   const favList = favorites
@@ -116,6 +122,30 @@ export function DashboardPage() {
         <ArrowRight className="relative h-6 w-6 transition group-active:translate-x-1" />
       </button>
 
+      {last && repeatTo && (
+        <div className="card mt-4 flex items-center gap-3 p-3">
+          <div className="w-12 shrink-0">
+            <StoryThumb project={last} alt="" className="rounded-lg ring-1 ring-black/5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] leading-snug font-bold">Repetir sua última arte</p>
+            <p className="text-xs leading-snug text-gray-500">
+              Mesmo visual, agora para <span className="font-semibold text-gray-700">{describePeriod(repeatTo)}</span>.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={async () => {
+              const copy = await repeatStory(last.id);
+              if (copy) navigate(`/editor/${copy.id}`);
+            }}
+          >
+            Repetir
+          </Button>
+        </div>
+      )}
+
       <SetupCard />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -172,6 +202,11 @@ export function DashboardPage() {
               );
             })}
           </div>
+          {counts.available > 0 && (
+            <Button variant="soft" block className="mt-3" icon={<MessageCircle className="h-4.5 w-4.5" />} onClick={() => setTextOpen(true)}>
+              Enviar horários livres por texto
+            </Button>
+          )}
         </section>
 
         <section className="space-y-6">
@@ -284,6 +319,8 @@ export function DashboardPage() {
           />
         )}
       </div>
+
+      <AvailabilityTextSheet open={textOpen} onClose={() => setTextOpen(false)} days={next7} start={today} end={addDays(today, 6)} />
 
       <TemplatePreviewSheet
         template={preview}

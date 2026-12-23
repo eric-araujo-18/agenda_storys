@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Download, FileArchive, Loader2, Pencil, Plus, Share2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Download, FileArchive, Loader2, MessageCircle, Pencil, Plus, Share2 } from 'lucide-react';
 import { type ExportedImage, buildZip, downloadBlob, exportStory, shareImages } from '../engine/export';
-import { getAgendaData } from '../store/agenda';
+import { getAgendaData, useAgendaData } from '../store/agenda';
+import { getDays } from '../lib/schedule';
+import { AvailabilityTextSheet } from '../components/AvailabilityTextSheet';
 import { useBrand } from '../store/brand';
 import { useProjects } from '../store/projects';
 import { toast, useUi } from '../store/ui';
@@ -22,6 +24,14 @@ export default function ExportResultPage() {
   const [error, setError] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [help, setHelp] = useState<null | 'unsupported' | 'error'>(null);
+  const [textOpen, setTextOpen] = useState(false);
+  const agenda = useAgendaData();
+  // Mesmos dias da arte (sem os que foram tirados do Story).
+  const textDays = useMemo(() => {
+    if (!project || !textOpen) return [];
+    const excluded = new Set(project.excludedDates);
+    return getDays(agenda, project.period.start, project.period.end).filter((d) => !excluded.has(d.date));
+  }, [project, textOpen, agenda]);
   const scroller = useRef<HTMLDivElement>(null);
 
   const images: ExportedImage[] | null = result && result.projectId === id ? result.images : null;
@@ -128,7 +138,7 @@ export default function ExportResultPage() {
           )}
         </div>
 
-        <div className="pb-safe w-full max-w-[420px] shrink-0 space-y-2.5 pb-4 lg:max-w-sm">
+        <div className="w-full max-w-[420px] shrink-0 space-y-2.5 pb-[max(env(safe-area-inset-bottom),1rem)] lg:max-w-sm">
           {multi && images && (
             <div className="flex items-center justify-center gap-1.5" role="tablist" aria-label="Stories">
               {images.map((img, i) => (
@@ -166,6 +176,16 @@ export default function ExportResultPage() {
             onClick={() => current && downloadBlob(current.blob, current.fileName)}
           >
             {multi ? `Baixar imagem ${index + 1}` : 'Baixar imagem'}
+          </Button>
+          <Button
+            block
+            variant="ghost"
+            className="whitespace-nowrap text-white ring-1 ring-white/15 active:bg-white/10"
+            disabled={!project}
+            icon={<MessageCircle className="h-5 w-5" />}
+            onClick={() => setTextOpen(true)}
+          >
+            Horários em texto (WhatsApp)
           </Button>
           {multi && images && (
             <div className="grid grid-cols-2 gap-2">
@@ -213,6 +233,10 @@ export default function ExportResultPage() {
           </div>
         </div>
       </main>
+
+      {project && (
+        <AvailabilityTextSheet open={textOpen} onClose={() => setTextOpen(false)} days={textDays} start={project.period.start} end={project.period.end} />
+      )}
 
       <Sheet open={!!help} onClose={() => setHelp(null)} title="Imagem baixada">
         <div className="space-y-3 pb-2 text-sm text-gray-700">

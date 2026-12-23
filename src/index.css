@@ -48,6 +48,11 @@ select {
   font-size: 16px; /* evita zoom automático no iOS */
 }
 
+/*
+ * Classes fora de camada vencem qualquer utilitário do Tailwind: não combine com pb-N ou pt-N
+ * (o espaçamento seria descartado). Para "área segura OU um mínimo", use, por exemplo,
+ * pb-[max(env(safe-area-inset-bottom),0.75rem)].
+ */
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom), 0px);
 }
@@ -122,6 +127,14 @@ input[type='range']::-moz-range-thumb {
     transform: translateY(0);
   }
 }
+@keyframes sheet-down {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -143,6 +156,9 @@ input[type='range']::-moz-range-thumb {
 .animate-sheet {
   animation: sheet-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+.animate-drop {
+  animation: sheet-down 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 .animate-fade {
   animation: fade-in 0.18s ease both;
 }
@@ -152,6 +168,7 @@ input[type='range']::-moz-range-thumb {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-sheet,
+  .animate-drop,
   .animate-fade,
   .animate-pop {
     animation: none;

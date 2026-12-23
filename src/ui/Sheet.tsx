@@ -1,7 +1,40 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { Button, cx } from './controls';
+
+/** Campo de digitação: devolver o foco a ele reabriria o teclado do celular sem a pessoa pedir. */
+function isTypingField(el: Element | null): boolean {
+  return !!el && (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable);
+}
+
+/**
+ * Leva o foco para dentro da janela ao abrir e o devolve a quem a abriu ao fechar.
+ * Roda só quando a janela abre/fecha: se rodasse a cada atualização da tela, o foco
+ * sairia do campo a cada letra digitada (no celular, o teclado fechava).
+ */
+export function useDialogFocus(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void) {
+  const close = useEffectEvent(onClose);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    const prev = document.activeElement as HTMLElement | null;
+    const box = ref.current;
+    // Um campo com foco automático (ou focado ao abrir) continua com o foco.
+    if (box && !box.contains(document.activeElement)) box.focus({ preventScroll: true });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      // Só devolve o foco se ele ficou "perdido" (a janela sumiu com ele). Se já está em outro
+      // lugar — por exemplo, no campo de outra janela que abriu no mesmo toque — fica onde está.
+      const now = document.activeElement;
+      const lost = !now || now === document.body || !now.isConnected;
+      if (lost && prev?.isConnected && !isTypingField(prev)) prev.focus({ preventScroll: true });
+    };
+  }, [open, ref]);
+}
 
 /**
  * Painel deslizante: sobe da parte inferior no celular e vira uma janela
@@ -23,17 +56,7 @@ export function Sheet({
   size?: 'md' | 'lg' | 'full';
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      prev?.focus?.();
-    };
-  }, [open, onClose]);
+  useDialogFocus(open, ref, onClose);
   if (!open) return null;
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center lg:items-center" role="presentation">
@@ -66,7 +89,7 @@ export function Sheet({
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">{children}</div>
-        {footer && <div className="pb-safe border-t border-black/5 px-5 pt-3 pb-3">{footer}</div>}
+        {footer && <div className="border-t border-black/5 px-5 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)]">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -96,7 +119,7 @@ export function ConfirmDialog({
       onClose={onClose}
       title={title}
       footer={
-        <div className="flex gap-2 h-18">
+        <div className="flex gap-2">
           <Button block onClick={onClose}>
             Cancelar
           </Button>

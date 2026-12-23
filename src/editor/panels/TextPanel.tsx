@@ -1,4 +1,4 @@
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Maximize2 } from 'lucide-react';
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Maximize2, PenLine } from 'lucide-react';
 import { useEditor } from '../store';
 import { ArrangeTab, Tabs, useBrandColors, useTab } from '../common';
 import { useEditorContext } from '../context';
@@ -10,8 +10,9 @@ import type { TextElement } from '../../engine/types';
 import { suggestTitles } from '../../lib/periods';
 import { countStatuses } from '../../lib/schedule';
 import { BRAND_TOKENS } from '../../lib/brand';
-import { Button, ColorField, Segmented, Slider, Toggle } from '../../ui/controls';
+import { Button, ColorField, Segmented, Slider, Toggle, cx } from '../../ui/controls';
 import { HScroll } from '../../ui/HScroll';
+import { useIsDesktop } from '../../ui/useMediaQuery';
 
 const TABS = [
   { id: 'texto', label: 'Texto' },
@@ -24,13 +25,15 @@ const TABS = [
 
 export const TOKENS = [{ token: '{periodo}', label: 'Período' }, { token: '{mes}', label: 'Mês' }, ...BRAND_TOKENS];
 
-export function TokenButtons({ onInsert }: { onInsert: (token: string) => void }) {
+export function TokenButtons({ onInsert, keepFocus }: { onInsert: (token: string) => void; keepFocus?: boolean }) {
   return (
     <HScroll wrapLg wrapperClassName="-mx-4" className="gap-1.5 px-4 pb-1">
       {TOKENS.map((t) => (
         <button
           key={t.token}
           type="button"
+          // keepFocus: o campo de texto continua com o foco (no celular, o teclado não fecha e reabre)
+          onMouseDown={keepFocus ? (e) => e.preventDefault() : undefined}
           onClick={() => onInsert(t.token)}
           className="h-8 shrink-0 rounded-full bg-brand-50 px-3 text-xs font-semibold text-brand-700 ring-1 ring-brand-200 active:bg-brand-100"
         >
@@ -43,6 +46,7 @@ export function TokenButtons({ onInsert }: { onInsert: (token: string) => void }
 
 export function TextPanel({ el }: { el: TextElement }) {
   const [tab, setTab] = useTab(TABS);
+  const desktop = useIsDesktop();
   const { updateElement, editText } = useEditor.getState();
   const { project, model, ctx } = useEditorContext();
   const brandColors = useBrandColors();
@@ -56,23 +60,41 @@ export function TextPanel({ el }: { el: TextElement }) {
       <div className="pt-3">
         {tab === 'texto' && (
           <div className="space-y-3">
-            <div className="relative">
-              <textarea
-                aria-label="Conteúdo do texto"
-                value={el.text}
-                rows={2}
-                onChange={(e) => set({ text: e.target.value }, 'text')}
-                className="w-full resize-none rounded-xl bg-white p-3 pr-11 text-[16px] ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-brand-500"
-              />
+            {desktop ? (
+              <div className="relative">
+                <textarea
+                  aria-label="Conteúdo do texto"
+                  value={el.text}
+                  rows={2}
+                  onChange={(e) => set({ text: e.target.value }, 'text')}
+                  className="w-full resize-none rounded-xl bg-white p-3 pr-11 text-[16px] ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-brand-500"
+                />
+                <button
+                  type="button"
+                  aria-label="Editar em tela cheia"
+                  onClick={() => editText(el.id)}
+                  className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 active:bg-black/5"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              // No celular, digitar aqui embaixo deixaria o campo atrás do teclado: a edição abre no topo da tela.
               <button
                 type="button"
-                aria-label="Editar em tela cheia"
+                aria-label="Conteúdo do texto"
+                aria-haspopup="dialog"
                 onClick={() => editText(el.id)}
-                className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 active:bg-black/5"
+                className="focus-ring flex w-full items-start gap-3 rounded-xl bg-white p-3 text-left ring-1 ring-black/10 active:bg-gray-50"
               >
-                <Maximize2 className="h-4 w-4" />
+                <span className={cx('line-clamp-3 min-w-0 flex-1 text-[16px] break-words whitespace-pre-line', !el.text && 'text-gray-400')}>
+                  {el.text || 'Toque para escrever'}
+                </span>
+                <span className="flex shrink-0 items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1.5 text-xs font-bold text-brand-700">
+                  <PenLine className="h-3.5 w-3.5" /> Escrever
+                </span>
               </button>
-            </div>
+            )}
             {el.role === 'period' && !project.display.showPeriod && (
               <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 Este texto está oculto porque “Mostrar período geral” está desligado (aba Datas).

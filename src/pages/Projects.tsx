@@ -1,13 +1,21 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Copy, FolderOpen, MoreVertical, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarPlus, Copy, FolderOpen, MoreVertical, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { describePeriod } from '../lib/periods';
+import { formatPeriod, todayKey } from '../lib/dates';
+import { repeatPeriod } from '../engine/project';
+import { repeatStory } from '../components/storyActions';
 import { sortedProjects, useProjects } from '../store/projects';
 import { toast } from '../store/ui';
 import { StoryThumb } from '../components/Thumb';
 import { Button, EmptyState, Field, inputClass, mx } from '../ui/controls';
 import { ConfirmDialog, Sheet } from '../ui/Sheet';
 import type { Project } from '../engine/types';
+
+/** "28/12 a 03/01" (ou só "28/12" para um dia). */
+function shortPeriod(p: { start: string; end: string }): string {
+  return formatPeriod(p.start, p.end, 'curto', false);
+}
 
 export function timeAgo(ts: number): string {
   const s = Math.round((Date.now() - ts) / 1000);
@@ -100,6 +108,25 @@ export function ProjectsPage() {
             <Button
               block
               size="lg"
+              className="h-auto min-h-14 py-2"
+              icon={<CalendarPlus className="h-5 w-5 shrink-0" />}
+              onClick={async () => {
+                const copy = await repeatStory(menu.id);
+                setMenu(null);
+                if (copy) {
+                  toast(`Nova arte: ${describePeriod(copy.period)}`, 'success');
+                  navigate(`/editor/${copy.id}`);
+                }
+              }}
+            >
+              <span className="flex min-w-0 flex-col items-center leading-tight">
+                <span>Repetir com novas datas</span>
+                <span className="text-xs font-medium text-gray-500">{shortPeriod(repeatPeriod(menu.period, todayKey()))}</span>
+              </span>
+            </Button>
+            <Button
+              block
+              size="lg"
               icon={<Copy className="h-5 w-5" />}
               onClick={async () => {
                 await duplicate(menu.id);
@@ -142,21 +169,24 @@ export function ProjectsPage() {
         onClose={() => setRenaming(null)}
         title="Renomear projeto"
         footer={
-          <Button
-            variant="primary"
-            block
-            onClick={async () => {
-              if (renaming) await rename(renaming.id, name);
-              setRenaming(null);
-            }}
-          >
+          <Button variant="primary" block type="submit" form="rename-project">
             Salvar
           </Button>
         }
       >
-        <Field label="Nome">
-          <input autoFocus className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-        </Field>
+        {/* formulário: a tecla "OK/Enter" do teclado do celular já salva (o botão pode ficar atrás do teclado) */}
+        <form
+          id="rename-project"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (renaming) await rename(renaming.id, name);
+            setRenaming(null);
+          }}
+        >
+          <Field label="Nome">
+            <input autoFocus enterKeyHint="done" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+          </Field>
+        </form>
       </Sheet>
 
       <ConfirmDialog

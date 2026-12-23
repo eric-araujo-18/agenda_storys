@@ -33,7 +33,8 @@ import {
 } from 'lucide-react';
 import { useEditor, selectedElement, type ToolId } from '../editor/store';
 import { EditorContext, type EditorContextValue, useEditorContext } from '../editor/context';
-import { TextPanel, TokenButtons } from '../editor/panels/TextPanel';
+import { TextPanel } from '../editor/panels/TextPanel';
+import { TextEditor } from '../editor/TextEditor';
 import { ImagePanel, ShapePanel } from '../editor/panels/ElementPanels';
 import { CalendarPanel } from '../editor/panels/CalendarPanel';
 import { BackgroundPanel } from '../editor/panels/BackgroundPanel';
@@ -65,20 +66,9 @@ import { toast, useUi } from '../store/ui';
 import { Sheet } from '../ui/Sheet';
 import { useScrollEdges } from '../ui/HScroll';
 import { Button, IconButton, Segmented, Slider, TwoLineLabel, cx } from '../ui/controls';
+import { useIsDesktop } from '../ui/useMediaQuery';
 
 /* ------------------------------------------------------------------------ */
-
-function useMediaQuery(q: string) {
-  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
-  useEffect(() => {
-    const m = window.matchMedia(q);
-    const on = () => setMatch(m.matches);
-    on();
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, [q]);
-  return match;
-}
 
 function useElementSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -172,7 +162,7 @@ function EditorScreen() {
   const brand = useBrand((s) => s.brand);
   const fontsVersion = useUi((s) => s.fontsVersion);
   const bumpFonts = useUi((s) => s.bumpFonts);
-  const desktop = useMediaQuery('(min-width: 1024px)');
+  const desktop = useIsDesktop();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -226,7 +216,7 @@ function EditorScreen() {
           )}
         </div>
       </div>
-      <TextEditSheet />
+      <TextEditor />
       {previewOpen && <PreviewOverlay onClose={() => setPreviewOpen(false)} />}
       <ExportSheet open={exportOpen} onClose={() => setExportOpen(false)} issues={issues} />
     </EditorContext.Provider>
@@ -794,65 +784,6 @@ function PanelHost({ issues, desktop }: { issues: Issue[]; desktop?: boolean }) 
   );
 }
 
-/* --------------------------- edição de texto ----------------------------- */
-
-function TextEditSheet() {
-  const editingId = useEditor((s) => s.editingTextId);
-  const el = useEditor((s) => s.project?.design.elements.find((e) => e.id === s.editingTextId));
-  const { updateElement, editText } = useEditor.getState();
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const open = !!editingId && el?.type === 'text';
-
-  useEffect(() => {
-    if (!open) return;
-    const t = window.setTimeout(() => {
-      const ta = ref.current;
-      if (!ta) return;
-      ta.focus();
-      ta.setSelectionRange(ta.value.length, ta.value.length);
-    }, 60);
-    return () => window.clearTimeout(t);
-  }, [open]);
-
-  if (!open || el?.type !== 'text') return null;
-  const insert = (token: string) => {
-    const ta = ref.current;
-    const start = ta?.selectionStart ?? el.text.length;
-    const end = ta?.selectionEnd ?? el.text.length;
-    const text = el.text.slice(0, start) + token + el.text.slice(end);
-    updateElement(el.id, { text }, 'text');
-    requestAnimationFrame(() => {
-      ta?.focus();
-      ta?.setSelectionRange(start + token.length, start + token.length);
-    });
-  };
-  return (
-    <Sheet
-      open
-      onClose={() => editText(null)}
-      title="Editar texto"
-      footer={
-        <Button variant="primary" block onClick={() => editText(null)}>
-          Concluído
-        </Button>
-      }
-    >
-      <textarea
-        ref={ref}
-        aria-label="Texto"
-        value={el.text}
-        rows={4}
-        onChange={(e) => updateElement(el.id, { text: e.target.value }, 'text')}
-        className="w-full resize-none rounded-2xl bg-gray-50 p-4 text-lg ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-brand-500"
-        style={{ fontFamily: `"${el.fontFamily}", sans-serif`, fontWeight: el.bold ? 700 : 400, fontStyle: el.italic ? 'italic' : 'normal' }}
-      />
-      <p className="mt-3 mb-1.5 text-xs font-semibold text-gray-500">Inserir dado automático</p>
-      <TokenButtons onInsert={insert} />
-      <p className="mt-2 text-xs text-gray-500">Campos como {'{periodo}'} e {'{instagram}'} são preenchidos com seus dados reais na arte.</p>
-    </Sheet>
-  );
-}
-
 /* ----------------------------- visualização ------------------------------ */
 
 function PreviewOverlay({ onClose }: { onClose: () => void }) {
@@ -928,7 +859,7 @@ function PreviewOverlay({ onClose }: { onClose: () => void }) {
       )}
       {total > 1 && (
         <>
-          <div className="pt-safe absolute inset-x-0 top-0 flex gap-1 px-3 pt-3">
+          <div className="absolute inset-x-0 top-0 flex gap-1 px-3 pt-[max(env(safe-area-inset-top),0.75rem)]">
             {urls.map((_, i) => (
               <span key={i} className={cx('h-1 flex-1 rounded-full', i === index ? 'bg-white' : 'bg-white/35')} />
             ))}

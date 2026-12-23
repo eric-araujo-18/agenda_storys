@@ -176,6 +176,40 @@ export async function tapStory(page: Page, x: number, y: number) {
   await page.waitForTimeout(250);
 }
 
+/**
+ * Campo do texto no painel: no PC é o próprio campo; no celular é um botão que
+ * abre a edição no topo da tela (o teclado não cobre o campo).
+ */
+export function textField(page: Page) {
+  return page.getByRole(isMobile(page) ? 'button' : 'textbox', { name: 'Conteúdo do texto' });
+}
+
+/**
+ * Escreve o texto do elemento selecionado letra por letra, como uma pessoa digitando
+ * (se o campo perdesse o foco no meio, o texto ficaria incompleto).
+ */
+export async function typeText(page: Page, text: string) {
+  if (isMobile(page)) {
+    await textField(page).click();
+    const dialog = page.getByRole('dialog', { name: 'Editar texto' });
+    const field = dialog.getByRole('textbox', { name: 'Texto' });
+    await expect(field).toBeFocused();
+    await field.press('ControlOrMeta+a');
+    await page.keyboard.type(text, { delay: 15 });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(text);
+    await dialog.getByRole('button', { name: 'Concluído' }).click();
+    await expect(dialog).toBeHidden();
+  } else {
+    const field = textField(page);
+    await field.click();
+    await field.press('ControlOrMeta+a');
+    await page.keyboard.type(text, { delay: 15 });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue(text);
+  }
+}
+
 /** Abre uma ferramenta do editor (barra inferior no celular, lateral no desktop). */
 export async function openTool(page: Page, label: string) {
   const close = page.getByRole('button', { name: 'Fechar painel' });

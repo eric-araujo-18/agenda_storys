@@ -1,6 +1,7 @@
 import { deepClone, uid } from '../lib/id';
+import { type DateKey, addDays } from '../lib/dates';
 import type { Period } from '../lib/periods';
-import { describePeriod, retitleForPeriod } from '../lib/periods';
+import { defaultStoryPeriod, describePeriod, makePeriod, periodLength, remainingMonth, retitleForPeriod, shiftPeriod } from '../lib/periods';
 import type { TemplateContext, TemplateDef } from '../templates/builtin';
 import { DEFAULT_DISPLAY, type Design, type DisplayOptions, type ExportSettings, type Project, type StoryElement } from './types';
 
@@ -65,4 +66,44 @@ export function applyDesign(project: Project, design: Design, templateId?: strin
   const newTitle = next.elements.find((e) => e.type === 'text' && e.role === 'title');
   if (oldTitle?.type === 'text' && newTitle?.type === 'text') newTitle.text = oldTitle.text;
   return { ...project, design: next, templateId, updatedAt: Date.now() };
+}
+
+/**
+ * Período para repetir uma arte com novas datas, mantendo o tipo de período:
+ * se o período ainda não acabou, o seguinte (a próxima semana, o próximo mês...);
+ * se já acabou, o atual a partir de hoje (no fim de semana, a semana que vem).
+ */
+export function repeatPeriod(p: Period, today: DateKey): Period {
+  if (p.end >= today) return shiftPeriod(p, 1);
+  switch (p.mode) {
+    case 'week':
+      return defaultStoryPeriod(today);
+    case 'month':
+      return remainingMonth(today);
+    case 'fortnight':
+      return makePeriod('fortnight', today);
+    case 'day':
+      return makePeriod('day', today);
+    case 'custom':
+      return { mode: 'custom', start: today, end: addDays(today, periodLength(p) - 1) };
+  }
+}
+
+/** Nova arte igual a outra (mesmo visual e preferências), com as datas do próximo período. */
+export function repeatProject(src: Project, today: DateKey): Project {
+  const period = repeatPeriod(src.period, today);
+  const now = Date.now();
+  const copy = deepClone(src);
+  return {
+    ...copy,
+    id: uid('prj'),
+    // nome automático acompanha as datas; um nome dado pela pessoa é mantido
+    name: src.name.startsWith('Story — ') ? `Story — ${describePeriod(period)}` : src.name,
+    createdAt: now,
+    updatedAt: now,
+    period,
+    excludedDates: [],
+    lastExportAt: undefined,
+    design: adaptTextsToPeriod(freshIds(copy.design), period),
+  };
 }

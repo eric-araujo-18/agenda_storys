@@ -1,4 +1,5 @@
-import { createProject, createProjectFromTemplate } from '../engine/project';
+import { createProject, createProjectFromTemplate, repeatProject } from '../engine/project';
+import { todayKey } from '../lib/dates';
 import { backgroundKey, renderBackground } from '../engine/backgrounds/render';
 import { makeLegible } from '../engine/legibility';
 import { type Background, DEFAULT_DISPLAY, type Design, type DisplayOptions, type Project } from '../engine/types';
@@ -101,4 +102,13 @@ export function previewProject(
   if (previews.size > 120) previews.clear();
   previews.set(key, p);
   return p;
+}
+
+/** Cria e salva a mesma arte com as datas do próximo período (ou do atual, se o dela já passou). */
+export async function repeatStory(id: string): Promise<Project | null> {
+  const src = useProjects.getState().projects[id];
+  if (!src) return null;
+  const copy = repeatProject(src, todayKey());
+  await useProjects.getState().save(copy);
+  return copy;
 }

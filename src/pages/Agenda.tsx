@@ -9,6 +9,7 @@ import {
   CircleCheck,
   CircleX,
   Hand,
+  MessageCircle,
   Moon,
   Redo2,
   Settings2,
@@ -35,12 +36,13 @@ import {
   weekdayName,
   isDateKey,
 } from '../lib/dates';
-import { type DayInfo, type Slot, type SlotStatus, countStatuses, getDayInfo, scheduleFor } from '../lib/schedule';
+import { type DayInfo, type Slot, type SlotStatus, countStatuses, getDayInfo, getDays, scheduleFor } from '../lib/schedule';
 import { useAgenda, useAgendaData } from '../store/agenda';
 import { useSettings } from '../store/settings';
 import { toast, useUi, type AgendaView } from '../store/ui';
 import { DayCard, Legend, slotKey } from '../components/SlotGrid';
 import { DayScheduleEditor } from '../components/DayScheduleEditor';
+import { AvailabilityTextSheet } from '../components/AvailabilityTextSheet';
 import { Button, Field, IconButton, Segmented, cx, inputClass } from '../ui/controls';
 import { Sheet } from '../ui/Sheet';
 
@@ -58,6 +60,7 @@ export function AgendaPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [menuDay, setMenuDay] = useState<DateKey | null>(null);
   const [customDay, setCustomDay] = useState<DateKey | null>(null);
+  const [textOpen, setTextOpen] = useState(false);
   const tipSeen = useSettings((s) => s.seenTips.includes('agenda'));
   const markTipSeen = () => {
     const st = useSettings.getState();
@@ -114,6 +117,20 @@ export function AgendaPage() {
     });
     setSelected(new Set());
   };
+
+  // Período mostrado na tela (no mês, o mês inteiro): é o que vai no "Enviar em texto".
+  const shownRange =
+    view === 'day'
+      ? { start: date, end: date }
+      : view === 'week'
+        ? { start: startOfWeek(date), end: addDays(startOfWeek(date), 6) }
+        : view === 'month'
+          ? { start: startOfMonth(date), end: endOfMonth(date) }
+          : range;
+  const textDays = useMemo(
+    () => (!textOpen ? [] : view === 'month' ? getDays(data, shownRange.start, shownRange.end) : days),
+    [textOpen, view, data, shownRange.start, shownRange.end, days],
+  );
 
   const visibleCounts = countStatuses(days);
   const today = todayKey();
@@ -225,11 +242,22 @@ export function AgendaPage() {
 
       <div className="mt-2 mb-3 flex flex-wrap items-center justify-between gap-2">
         <Legend showSelected={selecting} />
-        {view !== 'month' && (
-          <p className="text-xs font-semibold text-gray-500">
-            {visibleCounts.available} livres · {visibleCounts.busy} ocupados
-          </p>
-        )}
+        <div className="ml-auto flex items-center gap-2">
+          {view !== 'month' && (
+            <p className="text-xs font-semibold text-gray-500">
+              {visibleCounts.available} livres · {visibleCounts.busy} ocupados
+            </p>
+          )}
+          {!selecting && (
+            <button
+              type="button"
+              onClick={() => setTextOpen(true)}
+              className="focus-ring inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-brand-50 px-3 text-xs font-bold text-brand-700 ring-1 ring-brand-100 active:bg-brand-100"
+            >
+              <MessageCircle className="h-3.5 w-3.5" /> Enviar em texto
+            </button>
+          )}
+        </div>
       </div>
 
       {!selecting && !tipSeen && view !== 'month' && (
@@ -308,6 +336,8 @@ export function AgendaPage() {
           </div>
         </div>
       )}
+
+      <AvailabilityTextSheet open={textOpen} onClose={() => setTextOpen(false)} days={textDays} start={shownRange.start} end={shownRange.end} />
 
       {/* Ações do dia */}
       <Sheet open={!!menuInfo} onClose={() => setMenuDay(null)} title={menuInfo ? `${weekdayName(menuInfo.date)}, ${formatDayMonth(menuInfo.date)}` : ''}>
